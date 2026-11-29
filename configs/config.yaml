@@ -29,15 +29,17 @@ kafka:
     acks: all
     max_retries: 3 # application-level retries before a message goes to the DLQ
     retry_backoff_ms: 100 # base delay, doubled on every retry (exponential backoff)
-    batch_size: 16384 # bytes
+    # Day 25 tuning, rationale and how to re-measure it: configs/kafka_tuning.md
+    batch_size: 65536 # bytes (was 16384)
     linger_ms: 5
-    compression_type: none # none | gzip | snappy | lz4 | zstd
+    compression_type: snappy # none | gzip | snappy | lz4 | zstd (was none)
   consumer:
     group_id: anomaly-detector
     auto_offset_reset: latest # earliest | latest
     enable_auto_commit: false # offsets are committed manually after processing
-    max_poll_records: 100
-    fetch_min_bytes: 1
+    max_poll_records: 500 # was 100
+    fetch_min_bytes: 1024 # was 1
+    fetch_wait_max_ms: 50 # caps the extra latency fetch_min_bytes can add on a quiet topic
     session_timeout_ms: 30000
     num_workers: 3
   topics:
@@ -192,6 +194,8 @@ inference:
   sampling_every_n: 5
   anomaly_store_capacity: 10000
   snapshot_interval_s: 300
+  batch_scoring_min_events: 8 # score drained events in one batched model call when >= this many wait
+  torchscript: false # LSTM members via TorchScript traces; see docs/slo_report.md before enabling
 
 # -----------------------------------------------------------------------------
 # Feedback loop and retraining

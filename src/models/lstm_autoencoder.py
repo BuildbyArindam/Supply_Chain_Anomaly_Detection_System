@@ -73,7 +73,7 @@ import copy
 import math
 import threading
 import time
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -298,6 +298,7 @@ def reconstruction_errors(
     *,
     mc_passes: int = 1,
     batch_size: int = 256,
+    forward: Callable[[torch.Tensor], tuple[torch.Tensor, Any]] | None = None,
 ) -> ReconstructionErrors:
     """Reconstruct ``x`` and return the errors per window and per feature.
 
@@ -307,6 +308,9 @@ def reconstruction_errors(
         mc_passes: ``1`` is one deterministic pass; more run that many stochastic passes with
             dropout active (MC Dropout) and average them.
         batch_size: Windows (times passes) per forward call.
+        forward: Replaces ``model(batch)`` (it must return ``(reconstruction, anything)``): the
+            TorchScript trace of :mod:`src.models.torchscript_accel`. A trace fixes whether
+            Dropout is active, so pass the variant that matches ``mc_passes``.
 
     Raises:
         ValueError: ``mc_passes`` is below 1, the shape is wrong or ``x`` is not finite.
@@ -326,7 +330,7 @@ def reconstruction_errors(
             b = batch.shape[0]
             # Passes share one forward call: each repeated copy draws its own dropout masks.
             stacked = batch.repeat(mc_passes, 1, 1) if mc_passes > 1 else batch
-            recon, _ = model(stacked)
+            recon, _ = (forward if forward is not None else model)(stacked)
             squared = (recon - stacked).pow(2).mean(dim=1)  # (passes * b, F)
             squared = squared.reshape(mc_passes, b, n_features)
             per_pass = squared.mean(dim=2)  # (passes, b)
@@ -1122,6 +1126,32 @@ class LSTMAutoencoderDetector:
         self.columns = None if columns is None else tuple(int(c) for c in columns)
         self.batch_size = batch_size
         self._lock = threading.RLock()
+        self._fast_deterministic: Callable[[torch.Tensor], tuple[torch.Tensor, Any]] | None = None
+        self._fast_mc: Callable[[torch.Tensor], tuple[torch.Tensor, Any]] | None = None
+
+    def set_fast_forward(
+        self,
+        deterministic: Callable[[torch.Tensor], tuple[torch.Tensor, Any]] | None,
+        mc_dropout: Callable[[torch.Tensor], tuple[torch.Tensor, Any]] | None,
+    ) -> None:
+        """Score through these callables instead of the eager model (``None`` = eager).
+
+        ``deterministic`` serves ``mc_passes == 1``, ``mc_dropout`` serves ``mc_passes > 1``
+        (see :mod:`src.models.torchscript_accel`). The callables are snapshots of the weights at
+        the time they were built, so call this again (or pass ``None``) after changing the model.
+        """
+        with self._lock:
+            self._fast_deterministic = deterministic
+            self._fast_mc = mc_dropout
+
+    @property
+    def uses_fast_forward(self) -> bool:
+        """Whether scoring currently bypasses the eager model."""
+        forward = self._fast_mc if self.mc_passes > 1 else self._fast_deterministic
+        return forward is not None
+
+    def _forward_override(self) -> Callable[[torch.Tensor], tuple[torch.Tensor, Any]] | None:
+        return self._fast_mc if self.mc_passes > 1 else self._fast_deterministic
 
     @property
     def seq_len(self) -> int:
@@ -1142,7 +1172,11 @@ class LSTMAutoencoderDetector:
         """Fit the threshold on normal validation windows, with this detector's MC procedure."""
         with self._lock:
             errors = reconstruction_errors(
-                self.model, x_normal, mc_passes=self.mc_passes, batch_size=self.batch_size
+                self.model,
+                x_normal,
+                mc_passes=self.mc_passes,
+                batch_size=self.batch_size,
+                forward=self._forward_override(),
             )
         return self.calibrator.fit(errors.error, errors.per_feature, self.feature_names)
 
@@ -1159,7 +1193,11 @@ class LSTMAutoencoderDetector:
         threshold = self.calibrator.threshold
         with self._lock:
             errors = reconstruction_errors(
-                self.model, x, mc_passes=self.mc_passes, batch_size=self.batch_size
+                self.model,
+                x,
+                mc_passes=self.mc_passes,
+                batch_size=self.batch_size,
+                forward=self._forward_override(),
             )
         error, spread = errors.error, errors.error_std
         score = error / (error + threshold)

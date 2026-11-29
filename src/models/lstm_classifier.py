@@ -72,7 +72,7 @@ import math
 import threading
 import time
 from collections import deque
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -240,7 +240,11 @@ class LSTMClassifier(nn.Module):
 
 @torch.no_grad()
 def predict_logits(
-    model: LSTMClassifier, x: np.ndarray | torch.Tensor, *, batch_size: int = 512
+    model: LSTMClassifier,
+    x: np.ndarray | torch.Tensor,
+    *,
+    batch_size: int = 512,
+    forward: Callable[[torch.Tensor], tuple[torch.Tensor, torch.Tensor]] | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Run the model in eval mode (dropout off) and return ``(logits, attention)`` as arrays.
 
@@ -248,6 +252,8 @@ def predict_logits(
         model: The classifier (its train / eval mode is restored afterwards).
         x: Windows, shape ``(n, seq_len, n_features)`` (or one window ``(seq_len, n_features)``).
         batch_size: Windows per forward call.
+        forward: Replaces ``model(batch)``: the TorchScript trace of
+            :mod:`src.models.torchscript_accel` (dropout is off in it, as in eval mode).
 
     Raises:
         ValueError: The shape is wrong or ``x`` is not finite.
@@ -264,7 +270,9 @@ def predict_logits(
     attention: list[np.ndarray] = []
     with _inference_mode(model, mc_dropout=False):
         for start in range(0, len(tensor), batch_size):
-            out, weights = model(tensor[start : start + batch_size].to(device))
+            out, weights = (forward if forward is not None else model)(
+                tensor[start : start + batch_size].to(device)
+            )
             logits.append(out.cpu().numpy())
             attention.append(weights.cpu().numpy())
     if not logits:
@@ -1463,6 +1471,25 @@ class LSTMClassifierDetector:
         self.columns = None if columns is None else tuple(int(c) for c in columns)
         self._buffers: dict[str, deque[np.ndarray]] = {}
         self._lock = threading.RLock()
+        self._fast_forward: Callable[[torch.Tensor], tuple[torch.Tensor, torch.Tensor]] | None = (
+            None
+        )
+
+    def set_fast_forward(
+        self, forward: Callable[[torch.Tensor], tuple[torch.Tensor, torch.Tensor]] | None
+    ) -> None:
+        """Score through ``forward`` instead of the eager model (``None`` = eager).
+
+        ``forward`` is a snapshot of the weights at the time it was built (see
+        :mod:`src.models.torchscript_accel`); call this again after changing the model.
+        """
+        with self._lock:
+            self._fast_forward = forward
+
+    @property
+    def uses_fast_forward(self) -> bool:
+        """Whether scoring currently bypasses the eager model."""
+        return self._fast_forward is not None
 
     @property
     def seq_len(self) -> int:
@@ -1484,7 +1511,9 @@ class LSTMClassifierDetector:
             ValueError: Bad shape or non-finite values.
         """
         with self._lock:
-            logits, attention = predict_logits(self.model, x, batch_size=self.batch_size)
+            logits, attention = predict_logits(
+                self.model, x, batch_size=self.batch_size, forward=self._fast_forward
+            )
         probabilities = self.temperature.scale(logits)
         return ClassifierOutput(
             logits,
