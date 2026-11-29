@@ -1,100 +1,238 @@
 # Real-Time Supply Chain Anomaly Detection
 
+**Catch the cold-storage failure, the off-route truck and the vanishing stock while they are still happening.**
+
 [![CI](https://github.com/BuildbyArindam/Supply_Chain_Anomaly_Detection_System/actions/workflows/ci.yml/badge.svg)](https://github.com/BuildbyArindam/Supply_Chain_Anomaly_Detection_System/actions/workflows/ci.yml)
-[![codecov](https://codecov.io/gh/BuildbyArindam/Supply_Chain_Anomaly_Detection_System/branch/main/graph/badge.svg)](https://codecov.io/gh/BuildbyArindam/Supply_Chain_Anomaly_Detection_System)
+[![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)](pyproject.toml)
+[![PyTorch](https://img.shields.io/badge/PyTorch-LSTM-EE4C2C?logo=pytorch&logoColor=white)](docs/model_cards/index.md)
+[![Apache Kafka](https://img.shields.io/badge/Apache%20Kafka-KRaft-231F20?logo=apachekafka&logoColor=white)](docs/architecture.md)
+[![Docker](https://img.shields.io/badge/docker-compose-2496ED?logo=docker&logoColor=white)](DOCKER.md)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-Streams warehouse sensor, vehicle GPS and inventory events through Kafka and flags anomalies
-with a statistical + Isolation Forest + LSTM ensemble, served by FastAPI and a Dash dashboard.
+Streams warehouse sensor, vehicle GPS and inventory events through Kafka and scores every event with an
+ensemble of a statistical detector, an Isolation Forest and two LSTMs, stacked by a LightGBM meta-learner.
+Alerts go to a FastAPI service and a six-page Dash dashboard, and analyst feedback tunes the thresholds
+and can trigger retraining, so the system keeps learning from the people who use it.
 
-Status: **Day 5 of 30 - streaming consumer and feature cache.** Models, API and dashboard are added in later days.
+> **All results below come from simulated data.** The simulator labels every anomaly, which is what makes
+> measurement possible, but the numbers show how the models compare with each other, not how they would
+> perform on real sensors. [ADR-003](docs/adr/ADR-003-simulated-data.md) explains the trade-off.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    SIM["Simulators<br/>warehouse - GPS - inventory<br/>(ground-truth labels)"] --> PROD["Kafka producer<br/>retry + dead-letter queue"]
+    PROD --> K[["Kafka (KRaft)<br/>warehouse-sensors - vehicle-gps<br/>inventory-events - anomaly-alerts<br/>dlq-events - model-health"]]
+    K --> CONS["Consumer group<br/>manual commits - lag metrics"]
+
+    subgraph ENGINE["API + streaming inference process"]
+        CONS --> WIN["Windowed aggregation<br/>1 / 5 / 15 min"] --> FC[("Feature cache")]
+        FC --> FEAT["Feature pipeline<br/>~30 features"]
+        FEAT --> ENS["Ensemble<br/>statistical - Isolation Forest<br/>LSTM autoencoder - LSTM classifier<br/>LightGBM stacker"]
+        ENS --> SEV["Severity scoring<br/>+ de-duplication"]
+        SEV --> STORE[("Alert store")]
+        FB["Feedback loop<br/>thresholds - recalibration - drift"] <--> STORE
+    end
+
+    SEV --> K
+    STORE --> API["FastAPI<br/>REST + SSE"]
+    API --> DASH["Dash dashboard<br/>6 pages"]
+    API --> PROM["Prometheus"] --> GRAF["Grafana + Alertmanager"]
+    FB -. drift alert .-> K
+    REG[("Model registry<br/>versioned")] --> ENS
+```
+
+A longer walk-through, with a component table and technology choices, is in
+[docs/architecture.md](docs/architecture.md).
+
+## Key features
+
+- **Three data streams, three anomaly types.** Warehouse temperature and humidity, vehicle GPS and
+  inventory movements, each with injected point, contextual and collective anomalies and ground-truth labels.
+- **Kafka done properly.** KRaft broker, entity-keyed partitions so each sensor stays ordered, exponential
+  backoff with a dead-letter topic, manual offset commits and per-partition lag exported to Prometheus.
+- **A four-detector ensemble that beats its parts.** On the held-out day the stacked model reaches
+  F1 0.644 against 0.576 for the best single model ([results](#results)).
+- **Alerts an analyst can act on.** Severity levels weighted by business impact, de-duplication with
+  escalation, SHAP top features for the Isolation Forest, and a recommended action on every alert.
+- **A feedback loop that closes.** False-positive verdicts adjust per-entity thresholds immediately,
+  recalibrate the meta-learner periodically, feed a Page-Hinkley drift detector and can trigger
+  champion/challenger retraining with rollback.
+- **Operable and tested.** Prometheus, Grafana and Alertmanager with runbooks, a CI pipeline with an
+  85% coverage gate, a Locust load test, five architecture decision records and a model card per detector.
+
+## Tech stack
+
+| Category | Technology | Purpose |
+|---|---|---|
+| Streaming | Apache Kafka (KRaft), confluent-kafka | Event transport, dead-letter queue, alert and model-health topics |
+| Deep learning | PyTorch | LSTM autoencoder (collective anomalies), bidirectional LSTM classifier with attention |
+| Classical ML | scikit-learn, LightGBM, Optuna, SHAP | Isolation Forest, stacking meta-learner, tuning, explanations |
+| API | FastAPI, Pydantic v2, uvicorn | Inference, feedback and model-management endpoints, Server-Sent Events |
+| Dashboard | Dash, Plotly, dash-bootstrap-components, dash-ag-grid | Overview, warehouse, vehicle, inventory, alerts and model-health pages |
+| Observability | Prometheus, Grafana, Alertmanager, structlog | Metrics, dashboards, alert rules, JSON logs |
+| Packaging | Docker, Docker Compose | Multi-stage images and a nine-service stack |
+| Quality | pytest, Locust, black, ruff, mypy, GitHub Actions | Unit, integration and load tests, linting, CI |
+| Docs | MkDocs Material | Architecture, ADRs, model cards, API reference, deployment guide |
 
 ## Quick start
 
+You need Docker (with the Compose plugin) and `make`.
+
 ```bash
-make setup        # .venv + pinned dependencies + .env (needs Python 3.11+)
-make test         # all tests
-make test-unit    # what CI runs: unit tests + 85% coverage gate
-make test-integration  # real Kafka via testcontainers (needs Docker)
-make load-test    # Locust: 0->100 users, asserts p99/error-rate/throughput SLOs
-make lint         # ruff + black --check
-python -m src.main info
+git clone https://github.com/BuildbyArindam/Supply_Chain_Anomaly_Detection_System.git
+cd Supply_Chain_Anomaly_Detection_System
+make docker-up                        # builds the images, starts every service, waits until they are healthy
+curl -s http://localhost:8000/health  # API status
+open http://localhost:8050            # dashboard (xdg-open on Linux, or just browse to it)
 ```
 
-Run `make help` for every target. Kafka (`make run-kafka`) needs Docker.
+The stack is now generating events at 10x speed, so alerts appear within minutes.
 
-## Layout
+| Service | URL |
+|---|---|
+| Dashboard | http://localhost:8050 |
+| API and interactive docs | http://localhost:8000 and http://localhost:8000/docs |
+| Kafka UI | http://localhost:8080 |
+| Grafana | http://localhost:3000 (user `admin`, password from `GRAFANA_ADMIN_PASSWORD`, default `admin`) |
+| Prometheus / Alertmanager | http://localhost:9090 / http://localhost:9093 |
+
+> **The model registry starts empty.** Trained models are not stored in git, so a fresh stack scores with
+> the statistical detector only and `/health` reports `degraded`. That is enough to see alerts, feedback and
+> the dashboard working. To run the full ensemble, run notebooks `03`, `04` and `06`, copy
+> `model_registry/` into the Docker volume and reload; the steps are in [DOCKER.md](DOCKER.md).
+
+Stop everything with `make docker-down`. Local development without Docker for the application (Kafka still
+needs it) is described in the [deployment guide](docs/deployment.md#local-development).
+
+## Screenshots
+
+Add these to `docs/images/` and uncomment the lines. Capture them with the dev stack running for a few
+minutes so there are real alerts on screen.
+
+| Page | Suggested file | What to show |
+|---|---|---|
+| Overview | `docs/images/overview.png` | KPI cards, severity donut, 24-hour trend, live alert feed |
+| Warehouse | `docs/images/warehouse.png` | A sensor's time series with the acceptable-range lines and red anomaly markers, plus the zone heatmap |
+| Alerts | `docs/images/alerts.png` | The filtered alerts grid with the detail modal open |
+| Model health | `docs/images/model-health.png` | Gauges, false-positive trend and the retraining timeline |
+
+<!--
+![Overview](docs/images/overview.png)
+![Warehouse](docs/images/warehouse.png)
+![Alerts](docs/images/alerts.png)
+![Model health](docs/images/model-health.png)
+-->
+
+## Results
+
+### Detection quality (held-out simulated day)
+
+One day the models never saw (seed 17, 24,888 scored events, 1,297 anomalous events). Every model's
+threshold was chosen on a separate segment. Source: notebook `07_full_evaluation_report.ipynb` and the
+[model cards](docs/model_cards/index.md).
+
+| Model | F1 | Precision | Recall | False-positive rate |
+|---|---|---|---|---|
+| **Stacked ensemble (LightGBM)** | **0.644** | 0.930 | 0.492 | 0.2% |
+| LSTM classifier | 0.576 | 0.947 | 0.414 | 0.1% |
+| Weighted average | 0.562 | 0.787 | 0.436 | 0.7% |
+| Statistical | 0.541 | 0.998 | 0.371 | 0.0% |
+| Isolation Forest | 0.459 | 0.745 | 0.332 | 0.7% |
+| LSTM autoencoder | 0.150 | 0.085 | 0.629 | 39.9% |
+
+The ensemble is precise but misses a lot. Point anomalies are caught almost perfectly (100% recall for the
+statistical and stacked models), but **contextual anomalies, which are 60% of the events, are the open
+problem**: no model detects more than 23.3% of them at an acceptable false-alarm rate.
+
+### Latency and throughput (Day 25 benchmark)
+
+Measured in-process on 2 CPUs with random-weight LSTMs, so it measures speed and not detection quality.
+No Kafka or HTTP hop is included. Source: [docs/slo_report.md](docs/slo_report.md).
+
+| Target | Measured | Status |
+|---|---|---|
+| p99 latency under 500 ms | 35 ms per event; 954 ms with 32-event batches | Not met when batching |
+| Throughput above 500 events/s | 119 events/s (one process, batched) | Not met |
+| F1 above 0.8 | 0.644 (stacked, held-out day) | Not met |
+| False-positive rate under 15% | 0.2% (stacked, held-out day) | Met |
+| Dashboard load under 2 s | Not measured | Needs `make e2e` on a machine with Docker |
+
+The slow part is the LSTM autoencoder's 10 Monte Carlo dropout passes. The proposed fixes (cap the batch
+size, run more consumers, cut the passes) are listed in the report and have not been tried yet.
+TorchScript was tested and rejected: it changed throughput by less than 1%.
+
+## Project structure
 
 ```
 src/
-  data_simulation/   synthetic warehouse / GPS / inventory generators
-  kafka/             producers, consumers, stream processing
-  models/            feature engineering, detectors, ensemble
-  api/               FastAPI service (routers, middleware)
-  dashboard/         Dash app (pages, components)
-  utils/             config.py (validated YAML + env), logger.py (structlog JSON)
-  main.py            CLI entry point (python -m src.main COMMAND)
-tests/               unit/, integration/, load/
-configs/             config.yaml - single source of truth for all parameters
-docker/              Dockerfile, docker-compose.kafka.yml (Kafka + topic init + Kafka UI)
-notebooks/ scripts/ docs/
+  data_simulation/   warehouse, GPS and inventory simulators and the orchestrator
+  kafka/             producer, consumer group, windowed aggregation, feature cache, streaming inference
+  models/            feature engineering, four detectors, ensemble, evaluator, feedback loop, retraining
+  api/               FastAPI app: routers (detection, feedback, models, telemetry), middleware, stores
+  dashboard/         Dash app: six pages, shared components, SSE client
+  utils/             validated config, structured logging, Prometheus metrics
+configs/             config.yaml, Prometheus and Alertmanager rules, Grafana dashboard and provisioning
+docker/              Dockerfiles (api, dashboard, simulator), compose files, dev and prod env profiles
+notebooks/           01 EDA, 02-05 per-model evaluation, 06 ensemble, 07 final held-out report
+scripts/             docker-start.sh, end-to-end test, benchmarks, profiling, API reference generator
+tests/               unit/, integration/ (real Kafka via testcontainers), load/ (Locust)
+docs/                architecture, ADRs, model cards, API reference, deployment, runbooks, SLO report
 ```
 
-Dependencies flow inward: `api`/`dashboard`/`kafka` -> `models`/`data_simulation` -> `utils`.
-`utils` imports nothing from the other packages. Packages must not import each other's
-internals sideways (e.g. `dashboard` talks to `api` over HTTP, not by importing it).
+Dependencies point inward: `api`, `dashboard` and `kafka` depend on `models` and `data_simulation`, which
+depend on `utils`. The dashboard talks to the API over HTTP and never imports its internals.
 
-Note: `src/kafka/` is a package name that also exists on PyPI as `kafka-python`. Always use
-absolute imports (`from src.kafka import ...` for ours, `import kafka` for the library) and
-run code from the project root, never with `src/` on `PYTHONPATH`.
+## How it works
 
-## Streaming consumer (Day 5)
+Three simulators produce labelled events: temperature and humidity every second per warehouse sensor, a GPS
+fix every 10 seconds per vehicle, and stock movements per SKU. A producer wraps each event in an envelope
+and publishes it to Kafka keyed by entity, so one sensor, truck or SKU always lands on the same partition
+and stays in order. Failed sends are retried with backoff and then written, with the error, to a
+dead-letter topic.
+
+The streaming inference engine consumes all three topics. For each event it updates sliding 1, 5 and
+15-minute windows per entity, tolerating events up to 30 seconds late, and builds a feature vector of about
+30 features: rates of change, z-scores against the entity's own history, distance to the acceptable range,
+cyclical time encodings and sensor metadata. The vector goes to four detectors. The statistical detector
+combines Z-score, IQR and CUSUM; the Isolation Forest scores the tabular features; the LSTM autoencoder
+reconstructs the last 60 steps and flags what it cannot; and the LSTM classifier labels the last 30 steps
+as normal, point or contextual. A LightGBM meta-learner combines their scores, and falls back to a
+weighted average if it is not available.
+
+A confirmed anomaly becomes an alert with a severity, a recommended action and top contributing features.
+Duplicates within five minutes are suppressed and persistent anomalies escalate. Alerts are published to
+Kafka, stored, and pushed to the dashboard over Server-Sent Events. Analysts mark alerts as true or false
+positives; that adjusts per-entity thresholds at once, recalibrates the ensemble periodically and, if the
+feedback pattern shifts, raises a drift alert that can start retraining. A retrained challenger replaces
+the champion only if it is clearly better on held-out data.
+
+## Roadmap
+
+1. **Close the SLO gaps.** Key events by entity, run several inference consumers and cut the autoencoder's
+   Monte Carlo passes, then re-measure latency, throughput and detection quality.
+2. **Fix contextual anomalies.** They are the largest share of events and the weakest result. Candidates are
+   richer context features and a sequence model trained specifically for them.
+3. **Ship a demo model set.** Register the LSTM classifier (no notebook calls `save` yet) and publish a
+   small trained registry so a fresh stack runs the full ensemble.
+4. **Real IoT data.** An MQTT-to-Kafka bridge to replace the simulator, then validate on real sensor logs.
+5. **Cloud deployment.** The AWS and GCP guides in the deployment docs are designs and have not been
+   run. Moving state out of process memory comes first, so the API can scale beyond one replica.
+
+## Contributing
+
+Issues and pull requests are welcome. Before opening one:
 
 ```bash
-make run-kafka && make run-simulator      # produce events (Day 4)
-make run-consumer                         # consume -> windowed features -> feature cache
-curl localhost:8001/metrics | grep scad_  # Prometheus exporter of the consumer
+make setup           # virtual environment and pinned dependencies
+make format          # black and safe ruff fixes
+make lint typecheck  # must pass
+make test-unit       # must pass, with at least 85% coverage
 ```
 
-`consumer.py` (worker pool, manual commits, lag) -> `stream_processor.py` (1/5/15-minute
-sliding windows per entity: mean, std, min, max, rate of change, p95; event-time watermark of
-30 s) -> `feature_cache.py` (`store_features` / `get_features` / `get_history`, Redis-shaped).
-`pipeline.py` wires them; `tests/mock_kafka.py` is an in-memory broker for tests.
-Delivery is at-least-once; duplicates are dropped by `message_id`. Key metrics:
-`scad_messages_consumed_total`, `scad_processing_latency_seconds`, `scad_cache_hit_ratio`,
-`scad_kafka_consumer_lag`.
+Keep new modules inside the dependency direction described above and add tests for new behaviour.
 
-## Real-time inference (Day 15)
+## License
 
-```bash
-make run-kafka && make run-simulator      # events in
-make run-streaming                        # engine + API on one asyncio loop (Ctrl+C = graceful)
-curl localhost:8000/api/v1/pipeline/stats # counters, queue depth, p50/p95/p99
-make test-perf                            # 1000 ev/s for 30 s: p99 < 500 ms, 0 dropped
-```
-
-`src/kafka/streaming_inference.py`: `StreamingInferenceEngine` consumes `warehouse-sensors`,
-`vehicle-gps` and `inventory-events` and scores each event through the same
-`InferenceService.evaluate()` the REST API uses; alerts go to `anomaly-alerts` and into the
-`AnomalyStore` (snapshotted every 5 minutes). Events are sharded by entity so each entity is scored
-in order. Above 1000 queued events non-critical entities are sampled (every 5th; cold-storage
-temperature never). `LatencyTracker` measures producer timestamp to alert published and logs a
-WARNING when p99 > 500 ms (`scad_detection_latency_seconds`). The load test uses the statistical
-detector only; trained LSTM/IF models are slower per event.
-
-## Configuration
-
-Parameters live in `configs/config.yaml` and are validated in `src/utils/config.py`
-(unknown keys and out-of-range values fail at startup). A small allow-list of values can be
-overridden from `.env` or the environment - see `.env.example`.
-
-## Logging
-
-`from src.utils.logger import get_logger` - JSON lines by default, `LOG_FORMAT=console` for
-readable local output, `LOG_LEVEL` to change verbosity.
-
-## Git workflow
-
-- `main`: always releasable; protected, merged via pull request only.
-- `develop`: integration branch; feature branches merge here.
-- `feature/dayNN-short-name`, `fix/...`: short-lived branches cut from `develop`.
-- Conventional commit messages (`feat:`, `fix:`, `test:`, `docs:`, `chore:`).
+Released under the [MIT License](LICENSE).
