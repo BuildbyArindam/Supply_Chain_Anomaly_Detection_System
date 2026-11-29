@@ -23,10 +23,14 @@ waits until each service is healthy and prints the URLs. Requirements: Docker En
 | `simulator` | built from `Dockerfile.simulator` | - | Streams warehouse, GPS and inventory events into Kafka. `restart: on-failure`. |
 | `api` | built from `Dockerfile.api` | 8000 | `scripts/run_streaming_pipeline.py`: the Kafka inference engine **and** the FastAPI service in one process. Healthcheck: `/health`. |
 | `dashboard` | built from `Dockerfile.dashboard` | 8050 | Dash UI. Reads from the API over HTTP; starts once the API is healthy. |
-| `prometheus` | `prom/prometheus:latest` | 9090 | Scrapes `api:8000/metrics` every 15 s (`configs/prometheus.yml`). |
+| `prometheus` | `prom/prometheus:latest` | 9090 | Scrapes `api:8000/metrics` every 15 s (`configs/prometheus.yml`) and evaluates `configs/alert_rules.yml`. |
+| `alertmanager` | `prom/alertmanager:latest` | 9093 | Groups and routes firing alerts (`configs/alertmanager.yml`). Dev receiver: `alert-webhook`; Slack / e-mail receivers are included commented out. |
+| `alert-webhook` | `python:3.11-slim` | - | Dev receiver (`scripts/alert_webhook_logger.py`): appends every notification to `alerts.jsonl` in the `alert_logs` volume. Read it with `docker compose -f docker/docker-compose.full.yml exec alert-webhook tail -f /var/log/scad-alerts/alerts.jsonl`. |
+| `grafana` | `grafana/grafana:latest` | 3000 | Prometheus datasource and `configs/grafana/dashboard.json` are provisioned from files. Login `admin` / `$GRAFANA_ADMIN_PASSWORD` (default `admin`; change it outside a local demo). |
 
 URLs: dashboard http://localhost:8050, API docs http://localhost:8000/docs, Prometheus
-http://localhost:9090, Kafka UI http://localhost:8080.
+http://localhost:9090, Alertmanager http://localhost:9093, Grafana http://localhost:3000, Kafka UI
+http://localhost:8080. Alert runbooks: `docs/runbooks/alert_runbooks.md`.
 
 ## Images
 

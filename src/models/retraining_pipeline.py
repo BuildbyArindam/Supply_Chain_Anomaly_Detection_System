@@ -74,6 +74,7 @@ from src.models.lstm_classifier import (
     predict_logits,
 )
 from src.utils.logger import get_logger
+from src.utils.metrics import get_observability_metrics
 
 if TYPE_CHECKING:
     from src.models.feedback_loop import (
@@ -1466,6 +1467,7 @@ class RetrainingOrchestrator:
                     finished_at=_utcnow(),
                 )
             self.history.append(result)
+            get_observability_metrics().retraining_runs.labels(request.reason, result.outcome).inc()
             self.audit.record("retraining_result", result.to_dict())
             _safe_publish(self.publisher, result.to_dict())
             _log.info(

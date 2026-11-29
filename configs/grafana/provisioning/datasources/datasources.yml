@@ -1,0 +1,15 @@
+# Grafana datasource provisioning (Day 24): Prometheus, reachable by its compose service name.
+# The fixed uid lets configs/grafana/dashboard.json reference it without a lookup.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      httpMethod: POST
+      timeInterval: 15s # matches the Prometheus scrape interval

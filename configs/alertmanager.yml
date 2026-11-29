@@ -1,0 +1,62 @@
+# Alertmanager routing (Day 24). Prometheus evaluates the rules in configs/alert_rules.yml and
+# pushes firing alerts here; this file only decides who hears about them and how often.
+#
+# Dev default: every alert is POSTed to the `alert-webhook` container, which appends it to
+# /var/log/scad-alerts/alerts.jsonl (named volume `alert_logs`):
+#   docker compose -f docker/docker-compose.full.yml exec alert-webhook tail -f /var/log/scad-alerts/alerts.jsonl
+#
+# Slack and e-mail receivers are included below, commented out. Secrets are read from files
+# (api_url_file / auth_password_file) so nothing sensitive is committed; mount them into the
+# alertmanager container, then uncomment the receiver and the matching route.
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: webhook-log
+  group_by: ["alertname", "severity"]
+  group_wait: 10s # collect alerts of one incident before the first notification
+  group_interval: 1m # wait before notifying about new alerts added to a group
+  repeat_interval: 4h # remind about alerts that are still firing
+  routes:
+    - matchers: ['severity="critical"']
+      receiver: webhook-log
+      repeat_interval: 1h
+      # continue: true   # uncomment together with the slack-critical receiver below
+    # - matchers: ['severity="critical"']
+    #   receiver: slack-critical
+    # - matchers: ['severity="warning"']
+    #   receiver: email-oncall
+
+inhibit_rules:
+  # While the API is down every latency / lag alert is a symptom of it, so only page for the cause.
+  - source_matchers: ['alertname="ApiDown"']
+    target_matchers: ['alertname=~"HighDetectionLatency|DetectionLatencyFastBurn|KafkaLagHigh|InferenceBackpressureSustained"']
+  # A critical burn-rate alert already covers the plain p99 latency alert.
+  - source_matchers: ['alertname="DetectionLatencyFastBurn"']
+    target_matchers: ['alertname="HighDetectionLatency"']
+
+receivers:
+  - name: webhook-log
+    webhook_configs:
+      - url: http://alert-webhook:5001/alerts
+        send_resolved: true
+
+  # - name: slack-critical
+  #   slack_configs:
+  #     - api_url_file: /etc/alertmanager/secrets/slack_webhook_url
+  #       channel: "#scad-alerts"
+  #       send_resolved: true
+  #       title: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
+  #       text: >-
+  #         {{ range .Alerts }}{{ .Annotations.summary }}
+  #         Runbook: {{ .Annotations.runbook }}
+  #         {{ end }}
+
+  # - name: email-oncall
+  #   email_configs:
+  #     - to: oncall@example.com
+  #       from: scad-alerts@example.com
+  #       smarthost: smtp.example.com:587
+  #       auth_username: scad-alerts@example.com
+  #       auth_password_file: /etc/alertmanager/secrets/smtp_password
+  #       send_resolved: true

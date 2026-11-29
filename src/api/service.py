@@ -72,6 +72,7 @@ from src.models.statistical_detector import (
     ZScoreDetector,
 )
 from src.utils.logger import get_logger
+from src.utils.metrics import get_observability_metrics
 
 if TYPE_CHECKING:
     from src.utils.config import AppConfig
@@ -261,6 +262,14 @@ class ModelManager:
             return fresh
 
     # ------------------------------------------------------------------ #
+    def _export_model_f1(self, model_type: str) -> None:
+        """Publish the F1 saved with the newest version of ``model_type`` (best effort)."""
+        try:
+            newest = self.registry.list_versions(model_type)[0]
+            get_observability_metrics().record_model_f1(model_type, newest.metadata.get("metrics"))
+        except Exception as error:  # noqa: BLE001 - metrics must never block a model load
+            _log.debug("model_f1_export_failed", model_type=model_type, error=repr(error))
+
     def _build(self, generation: int) -> ActiveModels:
         versions: dict[str, str] = {}
         errors: dict[str, str] = {}
@@ -273,6 +282,7 @@ class ModelManager:
             model_types = []
 
         for model_type in model_types:
+            self._export_model_f1(model_type)
             try:
                 if model_type.startswith(_ISOLATION_FOREST_PREFIX):
                     loaded = self.registry.get_latest_model(model_type)
@@ -390,6 +400,7 @@ class InferenceService:
             sequences=self.pipeline.sequences,
         )
         self.anomaly_store = anomaly_store or AnomalyStore(cfg.inference.anomaly_store_capacity)
+        get_observability_metrics().bind_active_alerts(self._open_alerts_by_severity)
         self.feedback_store = feedback_store or FeedbackStore()
         self.severity = SeverityScorer.from_config(cfg.alerts)
         self.dedup = AlertDeduplicator.from_config(cfg.alerts)
@@ -506,6 +517,11 @@ class InferenceService:
                 context = EntityContext.from_event(raw)
                 severity = self.severity.score(score, context)
                 candidate = build_anomaly_event(score, severity, context, vector=vector)
+                get_observability_metrics().anomalies_detected.labels(
+                    candidate.anomaly_type or "unknown",
+                    candidate.severity.name,
+                    candidate.entity_type,
+                ).inc()
                 self.pipeline.record_anomaly(entity_id, score.timestamp)
                 alert = self.dedup.process(candidate)
                 if alert is None:
@@ -571,6 +587,15 @@ class InferenceService:
                 (m.anomaly_type for m in score.members.values() if m.anomaly_type), "point"
             )
             score.details["raised_by_calibration"] = True
+
+    def _open_alerts_by_severity(self) -> dict[str, int]:
+        """Open alerts (not resolved, not a false positive) by severity name, for Prometheus."""
+        counts: dict[str, int] = {}
+        for event in self.anomaly_store.filter():
+            if event.is_resolved or event.false_positive_marked:
+                continue
+            counts[event.severity.name] = counts.get(event.severity.name, 0) + 1
+        return counts
 
     def _remember_alert_context(self, event_id: str, details: Mapping[str, Any]) -> None:
         row = details.get("meta_features")

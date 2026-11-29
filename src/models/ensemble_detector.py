@@ -46,6 +46,7 @@ from __future__ import annotations
 import copy
 import math
 import threading
+import time
 import uuid
 import warnings
 from collections import OrderedDict
@@ -64,6 +65,7 @@ from sklearn.model_selection import StratifiedGroupKFold, StratifiedKFold
 
 from src.models.statistical_detector import AnomalyResult, AnomalyScore, Timestamp, parse_timestamp
 from src.utils.logger import get_logger
+from src.utils.metrics import get_observability_metrics
 
 if TYPE_CHECKING:
     from src.models.feature_engineering import FeatureVector, OnlineScaler
@@ -888,8 +890,10 @@ class EnsembleDetector:
     # ------------------------------------------------------------------ #
     def _run(self, name: str, call: Callable[[], Any]) -> AnomalyScore | None:
         """Run one member, turning any failure into a missing result."""
+        started = time.perf_counter()
         try:
             result = call()
+            self._observe_member(name, time.perf_counter() - started, 1)
             scored: AnomalyScore = statistical_to_score(result) if name == STATISTICAL else result
             return scored
         except Exception as error:  # noqa: BLE001 - one broken member must not stop the others
@@ -898,6 +902,14 @@ class EnsembleDetector:
                 count = self.member_failures[name]
             _log.warning("ensemble_member_failed", member=name, error=repr(error), failures=count)
             return None
+
+    @staticmethod
+    def _observe_member(name: str, seconds: float, events: int) -> None:
+        """Export one member call's duration (``model_inference_duration_seconds``), per event."""
+        if events > 0:
+            get_observability_metrics().model_inference_duration.labels(name).observe(
+                seconds / events
+            )
 
     @staticmethod
     def _rate_of(vector: FeatureVector | None, override: float | None) -> float | None:
@@ -1026,8 +1038,11 @@ class EnsembleDetector:
     def _run_batch(
         self, name: str, call: Callable[[], Sequence[AnomalyScore]]
     ) -> Sequence[AnomalyScore] | None:
+        started = time.perf_counter()
         try:
-            return call()
+            scores = call()
+            self._observe_member(name, time.perf_counter() - started, len(scores))
+            return scores
         except Exception as error:  # noqa: BLE001 - see _run
             with self._lock:
                 self.member_failures[name] += 1
