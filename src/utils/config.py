@@ -40,6 +40,16 @@ ENV_OVERRIDES: dict[str, tuple[str, ...]] = {
     "SERVICE_NAME": ("logging", "service_name"),
     "KAFKA_BOOTSTRAP_SERVERS": ("kafka", "bootstrap_servers"),
     "KAFKA_CONSUMER_GROUP_ID": ("kafka", "consumer", "group_id"),
+    # Kafka tuning knobs (Day 25): lets scripts/benchmark_kafka.py and the compose file A/B a
+    # setting without rebuilding an image.
+    "KAFKA_PRODUCER_BATCH_SIZE": ("kafka", "producer", "batch_size"),
+    "KAFKA_PRODUCER_LINGER_MS": ("kafka", "producer", "linger_ms"),
+    "KAFKA_PRODUCER_COMPRESSION": ("kafka", "producer", "compression_type"),
+    "KAFKA_CONSUMER_MAX_POLL_RECORDS": ("kafka", "consumer", "max_poll_records"),
+    "KAFKA_CONSUMER_FETCH_MIN_BYTES": ("kafka", "consumer", "fetch_min_bytes"),
+    "KAFKA_CONSUMER_FETCH_WAIT_MAX_MS": ("kafka", "consumer", "fetch_wait_max_ms"),
+    "INFERENCE_TORCHSCRIPT": ("inference", "torchscript"),
+    "INFERENCE_BATCH_SCORING_MIN_EVENTS": ("inference", "batch_scoring_min_events"),
     "SIMULATION_SPEED": ("simulation", "speed_multiplier"),
     "SIMULATION_SEED": ("simulation", "seed"),
     "API_HOST": ("api", "host"),
@@ -139,9 +149,11 @@ class KafkaProducerConfig(_Section):
     acks: str = "all"
     max_retries: int = Field(default=3, ge=0)
     retry_backoff_ms: int = Field(default=100, ge=0)
-    batch_size: int = Field(default=16_384, ge=0)
+    batch_size: int = Field(
+        default=65_536, ge=0
+    )  # Day 25: was 16 384 (see configs/kafka_tuning.md)
     linger_ms: int = Field(default=5, ge=0)
-    compression_type: Literal["none", "gzip", "snappy", "lz4", "zstd"] = "none"
+    compression_type: Literal["none", "gzip", "snappy", "lz4", "zstd"] = "snappy"  # was "none"
 
     @field_validator("acks", mode="before")
     @classmethod
@@ -155,8 +167,12 @@ class KafkaConsumerConfig(_Section):
     group_id: str = Field(default="anomaly-detector", min_length=1)
     auto_offset_reset: Literal["earliest", "latest"] = "latest"
     enable_auto_commit: bool = False
-    max_poll_records: int = Field(default=100, ge=1)
-    fetch_min_bytes: int = Field(default=1, ge=1)
+    max_poll_records: int = Field(default=500, ge=1)  # Day 25: was 100
+    fetch_min_bytes: int = Field(default=1_024, ge=1)  # Day 25: was 1
+    #: How long the broker may hold a fetch back waiting for ``fetch_min_bytes`` (librdkafka's
+    #: default is 500 ms). With ``fetch_min_bytes`` above 1 this is a latency ceiling added to
+    #: every event on a quiet topic, so it is kept low (see configs/kafka_tuning.md).
+    fetch_wait_max_ms: int = Field(default=50, ge=1, le=5_000)
     session_timeout_ms: int = Field(default=30_000, ge=1000)
     num_workers: int = Field(default=3, ge=1)
 
@@ -398,6 +414,13 @@ class InferenceConfig(_Section):
     sampling_every_n: int = Field(default=5, ge=1)
     anomaly_store_capacity: int = Field(default=10_000, ge=1)
     snapshot_interval_s: int = Field(default=300, ge=1)
+    #: Score the events a worker drained together with one batched model call per ensemble member
+    #: (``InferenceService.evaluate_batch``) once at least this many are waiting; smaller drains
+    #: are scored one by one. ``0`` turns batch scoring off.
+    batch_scoring_min_events: int = Field(default=8, ge=0)
+    #: Run the LSTM members through TorchScript traces (``src/models/torchscript_accel.py``).
+    #: Enabled only because ``scripts/benchmark_inference.py`` measured a speed-up above 20%.
+    torchscript: bool = False
 
 
 class FeedbackConfig(_Section):

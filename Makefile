@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup test-unit test-integration load-test coverage run-kafka stop-kafka kafka-check run-simulator run-consumer run-api run-streaming test-perf run-dashboard test lint format typecheck docker-build docker-up docker-down docker-logs clean
+.PHONY: help setup test-unit test-integration load-test coverage run-kafka stop-kafka kafka-check run-simulator run-consumer run-api run-streaming test-perf run-dashboard test lint format typecheck docker-build docker-up docker-down docker-logs clean e2e profile kafka-lag bench-inference bench-kafka slo-report
 
 PYTHON_BOOTSTRAP ?= python3
 VENV   := .venv
@@ -59,6 +59,24 @@ test-integration: ## Kafka integration tests on a real broker (needs Docker)
 
 load-test: ## Locust load test: 0->100 users in 60 s, 100 users for 120 s, asserts the SLOs
 	$(PY) tests/load/run_load_test.py
+
+e2e: ## Full-stack end-to-end run: 1 simulated hour at 10x, asserts DLQ/lag/detection/dashboard/Grafana (Docker)
+	$(PY) scripts/e2e_integration_test.py
+
+profile: ## py-spy the API under load and print the top-10 hotspots (Docker, Day 25)
+	scripts/profile_api.sh 60
+
+kafka-lag: ## Consumer-group lag every 2 s for 30 s (run during a burst)
+	scripts/kafka_lag.sh 2 30
+
+bench-inference: ## Scoring benchmark: eager vs TorchScript, per-event vs batched (writes reports/)
+	$(PY) scripts/benchmark_inference.py
+
+bench-kafka: ## Kafka producer/consumer tuning before/after (needs a broker on localhost:9092)
+	$(PY) scripts/benchmark_kafka.py --bootstrap localhost:9092
+
+slo-report: ## Regenerate docs/slo_report.md from the reports/ results
+	$(PY) scripts/generate_slo_report.py
 
 lint: ## Lint with ruff and check formatting with black
 	$(PY) -m ruff check .

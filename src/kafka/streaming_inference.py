@@ -346,6 +346,7 @@ class StreamingInferenceEngine:
         backpressure_depth: int = 1000,
         sampling_every_n: int = 5,
         batch_size: int = 32,
+        batch_scoring_min_events: int = 0,
         scoring_threads: int = 1,
         max_queue: int | None = None,
         latency: LatencyTracker | None = None,
@@ -366,6 +367,10 @@ class StreamingInferenceEngine:
             backpressure_depth: Queue depth above which sampling mode starts.
             sampling_every_n: In sampling mode keep every N-th event of a non-critical entity.
             batch_size: Events a worker scores per thread-pool hop.
+            batch_scoring_min_events: When a worker has drained at least this many events (the
+                queue is deep) and trained models are loaded, they are scored with
+                :meth:`InferenceService.evaluate_batch` (one batched call per ensemble member)
+                instead of one at a time. ``0`` disables batch scoring.
             scoring_threads: Threads that run the scoring step. ``InferenceService`` holds one lock
                 around it, so more than one adds no speed and, because every lock hand-off needs
                 the GIL, makes scoring much slower when other threads (the Kafka consumers and
@@ -400,6 +405,9 @@ class StreamingInferenceEngine:
         self._batch_size = batch_size
         if scoring_threads < 1:
             raise ValueError("scoring_threads must be >= 1")
+        if batch_scoring_min_events < 0:
+            raise ValueError("batch_scoring_min_events must be >= 0")
+        self._batch_min = batch_scoring_min_events
         self._scoring_threads = scoring_threads
         self._max_queue = max_queue or backpressure_depth * _QUEUE_CAPACITY_FACTOR
         if self._max_queue < 1:
@@ -451,6 +459,7 @@ class StreamingInferenceEngine:
             "backpressure_depth": inference.backpressure_queue_depth,
             "sampling_every_n": inference.sampling_every_n,
             "snapshot_interval_s": inference.snapshot_interval_s,
+            "batch_scoring_min_events": inference.batch_scoring_min_events,
         }
         params.update(overrides)
         return cls(service, publisher=publisher, **params)
@@ -756,14 +765,43 @@ class StreamingInferenceEngine:
                     self._update_backpressure()
 
     def _score_batch(self, batch: list[_Work]) -> None:
-        """Score ``batch`` in order, on a pool thread; a failing event never aborts the rest."""
+        """Score ``batch`` in order, on a pool thread; a failing event never aborts the rest.
+
+        A deep drain (``batch_scoring_min_events`` or more events) with trained models loaded goes
+        through :meth:`InferenceService.evaluate_batch`; everything else is scored one by one.
+        """
+        if self._batch_min and len(batch) >= self._batch_min and self._use_batch_scoring():
+            items = [(work.message, work.message.payload.model_dump()) for work in batch]
+            try:
+                evaluations = self._service.evaluate_batch(items)
+            except Exception as error:  # noqa: BLE001 - fall back to the per-event path
+                _log.warning("batch_scoring_failed", events=len(batch), error=repr(error))
+            else:
+                for work, evaluation in zip(batch, evaluations, strict=True):
+                    if isinstance(evaluation, Exception):
+                        self._record_failure(work, evaluation)
+                    else:
+                        self._record_scored(work, evaluation)
+                return
         for work in batch:
             self._score_one(work)
+
+    def _use_batch_scoring(self) -> bool:
+        """Whether the service says batching helps (trained members are loaded)."""
+        return bool(getattr(self._service, "batch_scoring_available", False))
 
     def _score_one(self, work: _Work) -> None:
         message = work.message
         try:
             evaluation = self._service.evaluate(message, message.payload.model_dump())
+        except Exception as error:  # noqa: BLE001 - count it and keep the stream moving
+            self._record_failure(work, error)
+            return
+        self._record_scored(work, evaluation)
+
+    def _record_scored(self, work: _Work, evaluation: Any) -> None:
+        """Publish the alert (if any), record the latency and count the event as processed."""
+        try:
             alert = evaluation.alert
             if alert is not None:
                 self._publish(alert)
@@ -771,19 +809,24 @@ class StreamingInferenceEngine:
                 self._wall() - work.started_at, "alert" if alert is not None else "normal"
             )
         except Exception as error:  # noqa: BLE001 - count it and keep the stream moving
-            with self._lock:
-                self._failed += 1
-            self._metrics.events.labels("failed").inc()
-            _log.error(
-                "inference_failed",
-                entity_id=message.entity_id,
-                source_type=message.source_type,
-                error=repr(error),
-            )
+            self._record_failure(work, error)
             return
         with self._lock:
             self._processed += 1
         self._metrics.events.labels("processed").inc()
+
+    def _record_failure(self, work: _Work, error: BaseException) -> None:
+        """Count a failed event and log it."""
+        message = work.message
+        with self._lock:
+            self._failed += 1
+        self._metrics.events.labels("failed").inc()
+        _log.error(
+            "inference_failed",
+            entity_id=message.entity_id,
+            source_type=message.source_type,
+            error=repr(error),
+        )
 
     def _publish(self, alert: AnomalyEvent) -> None:
         """Hand an alert to the publisher; a failure is counted and logged, never raised."""

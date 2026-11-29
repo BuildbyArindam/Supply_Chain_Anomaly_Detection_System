@@ -102,6 +102,7 @@ class KafkaConsumerGroup:
         auto_offset_reset: str = "latest",
         max_poll_records: int = 100,
         fetch_min_bytes: int = 1,
+        fetch_wait_max_ms: int | None = None,
         session_timeout_ms: int = 30_000,
         poll_timeout_s: float = 1.0,
         max_process_retries: int = 3,
@@ -125,6 +126,8 @@ class KafkaConsumerGroup:
             auto_offset_reset: ``earliest`` or ``latest`` for a group without offsets.
             max_poll_records: Messages fetched and processed per batch (one commit each).
             fetch_min_bytes: Broker waits for this many bytes before answering a fetch.
+            fetch_wait_max_ms: Longest the broker holds a fetch back waiting for
+                ``fetch_min_bytes`` (``None`` keeps librdkafka's default of 500 ms).
             session_timeout_ms: Time without heartbeat before a worker is considered dead.
             poll_timeout_s: How long one poll waits for messages.
             max_process_retries: Handler retries before a message is dead-lettered.
@@ -168,6 +171,8 @@ class KafkaConsumerGroup:
             "session.timeout.ms": session_timeout_ms,
             "client.id": client_id,
         }
+        if fetch_wait_max_ms is not None:
+            self._config["fetch.wait.max.ms"] = fetch_wait_max_ms
         self._config.update(extra_config or {})
 
         self._stop = threading.Event()
@@ -202,6 +207,7 @@ class KafkaConsumerGroup:
             auto_offset_reset=cfg.auto_offset_reset,
             max_poll_records=cfg.max_poll_records,
             fetch_min_bytes=cfg.fetch_min_bytes,
+            fetch_wait_max_ms=cfg.fetch_wait_max_ms,
             session_timeout_ms=cfg.session_timeout_ms,
             **kwargs,
         )

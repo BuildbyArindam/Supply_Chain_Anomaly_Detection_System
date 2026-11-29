@@ -28,6 +28,7 @@ import time
 from collections.abc import Sequence
 from itertools import islice
 from pathlib import Path
+from typing import Any
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:  # allow `python scripts/start_simulation.py`
@@ -72,6 +73,12 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _is_anomalous(event: Any) -> bool:
+    """Return True if the event's payload carries the ground-truth anomaly flag."""
+    payload = event.get("payload") if isinstance(event, dict) else None
+    return bool(payload.get("is_anomaly")) if isinstance(payload, dict) else False
+
+
 def run_stream(
     orchestrator: SimulationOrchestrator,
     producer: KafkaProducerManager,
@@ -81,6 +88,7 @@ def run_stream(
     throttle: bool = True,
     stop: threading.Event | None = None,
     stats_every_s: float = STATS_EVERY_S,
+    anomalies: dict[str, int] | None = None,
 ) -> int:
     """Send the orchestrator's events through ``producer`` until a stop condition is met.
 
@@ -92,6 +100,8 @@ def run_stream(
         throttle: Pace the stream against the wall clock.
         stop: Set this event to stop early (signal handlers do).
         stats_every_s: Wall-clock seconds between progress log lines.
+        anomalies: If given, ``anomalies["count"]`` is set to the number of events whose payload
+            carries ``is_anomaly=True`` (the simulator's ground truth).
 
     Returns:
         The number of events handed to the producer.
@@ -110,6 +120,8 @@ def run_stream(
                 break
             producer.send_event(event)
             sent += 1
+            if anomalies is not None and _is_anomalous(event):
+                anomalies["count"] = anomalies.get("count", 0) + 1
             now = time.monotonic()
             if now >= next_report:
                 next_report = now + stats_every_s
@@ -134,6 +146,7 @@ def run(cfg: AppConfig, args: argparse.Namespace | None = None) -> int:
         kafka_cfg, batch_size=args.batch_size, linger_ms=args.linger_ms
     )
     stop = threading.Event()
+    truth: dict[str, int] = {}
     try:
         health = producer.check_health()
         log.info("kafka_health", **health.to_dict())
@@ -160,6 +173,7 @@ def run(cfg: AppConfig, args: argparse.Namespace | None = None) -> int:
         sent = run_stream(
             orchestrator,
             producer,
+            anomalies=truth,
             duration_s=args.duration,
             max_events=args.max_events,
             throttle=not args.no_throttle,
@@ -168,8 +182,9 @@ def run(cfg: AppConfig, args: argparse.Namespace | None = None) -> int:
     finally:
         unflushed = producer.close(FLUSH_TIMEOUT_S)
 
-    log.info("simulation_finished", events_sent=sent, unflushed=unflushed)
+    log.info("simulation_finished", events_sent=sent, unflushed=unflushed, **truth)
     print(f"Streamed {sent} events; {unflushed} unflushed.")
+    print(f"Ground-truth anomalies injected: {truth.get('count', 0)}")
     return EXIT_FAILURE if unflushed else EXIT_OK
 
 

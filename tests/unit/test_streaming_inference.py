@@ -761,3 +761,77 @@ def test_runner_stats_route_reports_the_engine(tmp_path, script):
     assert body["engine"]["processed"] == 0 and body["engine"]["dropped"] == 0
     assert body["latency_target_ms"] == 500.0 and body["consumer_lag"] is None
     assert isinstance(rig.engine.stats(), EngineStats)
+
+
+# --------------------------------------------------------------------------- #
+# Batch scoring path (Day 25)
+# --------------------------------------------------------------------------- #
+def _batch_rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Rig:
+    """A rig whose service reports that batching helps, with a low batch threshold."""
+    monkeypatch.setattr(InferenceService, "batch_scoring_available", property(lambda self: True))
+    return Rig(tmp_path, num_workers=1, batch_scoring_min_events=4, batch_size=32)
+
+
+def _run_queued(rig: Rig, messages: list[KafkaMessage]) -> None:
+    async def go() -> None:
+        await rig.engine.start()
+        for message in messages:  # no await point that lets the worker run in between
+            assert await rig.engine.submit(message) == "accepted"
+        assert await rig.engine.wait_idle()
+        await rig.engine.stop()
+
+    run(go())
+
+
+def test_deep_queue_is_scored_with_evaluate_batch(tmp_path, monkeypatch):
+    rig = _batch_rig(tmp_path, monkeypatch)
+    sizes: list[int] = []
+    singles: list[int] = []
+    batch_fn, single_fn = rig.service.evaluate_batch, rig.service.evaluate
+    monkeypatch.setattr(
+        rig.service, "evaluate_batch", lambda items: (sizes.append(len(items)), batch_fn(items))[1]
+    )
+    monkeypatch.setattr(
+        rig.service, "evaluate", lambda *a, **k: (singles.append(1), single_fn(*a, **k))[1]
+    )
+    messages = [warehouse(i, 3.0, f"wh1-A-temp-{i % 6:02d}") for i in range(24)]
+    _run_queued(rig, messages)
+    assert rig.engine.stats().processed == len(messages)
+    assert sizes and max(sizes) >= 4, sizes
+    assert sum(sizes) + len(singles) == len(messages)
+
+
+def test_batch_failure_falls_back_to_per_event_scoring(tmp_path, monkeypatch):
+    rig = _batch_rig(tmp_path, monkeypatch)
+
+    def boom(items: Any) -> Any:
+        raise RuntimeError("batch exploded")
+
+    monkeypatch.setattr(rig.service, "evaluate_batch", boom)
+    messages = [warehouse(i, 3.0, f"wh1-A-temp-{i % 6:02d}") for i in range(12)]
+    _run_queued(rig, messages)
+    stats = rig.engine.stats()
+    assert stats.processed == len(messages) and stats.failed == 0
+
+
+def test_one_failing_event_in_a_batch_is_counted_not_fatal(tmp_path, monkeypatch):
+    rig = _batch_rig(tmp_path, monkeypatch)
+    real = rig.service.evaluate_batch
+
+    def poisoned(items: Any) -> Any:
+        results = real(items)
+        results[0] = RuntimeError("bad event")
+        return results
+
+    monkeypatch.setattr(rig.service, "evaluate_batch", poisoned)
+    messages = [warehouse(i, 3.0, f"wh1-A-temp-{i % 6:02d}") for i in range(12)]
+    _run_queued(rig, messages)
+    stats = rig.engine.stats()
+    assert stats.failed >= 1
+    assert stats.processed + stats.failed == len(messages)
+
+
+def test_negative_batch_threshold_is_rejected(tmp_path):
+    rig = Rig(tmp_path)
+    with pytest.raises(ValueError):
+        StreamingInferenceEngine(rig.service, batch_scoring_min_events=-1)

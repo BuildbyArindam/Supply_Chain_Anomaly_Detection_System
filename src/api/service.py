@@ -25,7 +25,7 @@ from __future__ import annotations
 import threading
 import time
 from collections import OrderedDict
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -270,6 +270,18 @@ class ModelManager:
         except Exception as error:  # noqa: BLE001 - metrics must never block a model load
             _log.debug("model_f1_export_failed", model_type=model_type, error=repr(error))
 
+    def _maybe_accelerate(self, detector: Any) -> None:
+        """Route a freshly loaded LSTM detector through TorchScript when ``inference.torchscript``.
+
+        Never raises: a trace that fails or does not match the eager model leaves the detector on
+        the eager path (see :func:`src.models.torchscript_accel.accelerate_detector`).
+        """
+        if not self._cfg.inference.torchscript:
+            return
+        from src.models.torchscript_accel import accelerate_detector
+
+        accelerate_detector(detector)
+
     def _build(self, generation: int) -> ActiveModels:
         versions: dict[str, str] = {}
         errors: dict[str, str] = {}
@@ -296,12 +308,14 @@ class ModelManager:
                     from src.models.lstm_autoencoder import LSTMAutoencoderDetector
 
                     det = LSTMAutoencoderDetector.load(self.registry, sequences=self._sequences)
+                    self._maybe_accelerate(det)
                     members.get(det.source_type, {})[LSTM_AUTOENCODER] = det
                     versions[model_type] = self.registry.list_versions(model_type)[0].version
                 elif model_type == _LSTM_CLS_TYPE:
                     from src.models.lstm_classifier import LSTMClassifierDetector
 
                     cls_det = LSTMClassifierDetector.load(self.registry, sequences=self._sequences)
+                    self._maybe_accelerate(cls_det)
                     members.get(cls_det.source_type, {})[LSTM_CLASSIFIER] = cls_det
                     versions[model_type] = self.registry.list_versions(model_type)[0].version
             except Exception as error:  # noqa: BLE001 - one bad artifact must not stop the rest
@@ -503,32 +517,149 @@ class InferenceService:
         ensemble = active.ensembles[message.source_type]
 
         with self._lock:
-            outcome = self.aggregator.process_message(message)
-            for window in outcome.features:
-                self.cache.store_features(window.entity_id, window, self.cfg.features.cache_ttl_s)
-            vector = self.pipeline.process(entity_id)
+            outcome, vector = self._ingest(message)
             score = ensemble.detect(entity_id, event=raw, vector=vector)
-            self._apply_calibration(entity_id, score)
+            return self._finish(raw, score, outcome, vector)
 
-            alert = None
-            suppressed = False
-            severity = None
-            if score.is_anomaly:
-                context = EntityContext.from_event(raw)
-                severity = self.severity.score(score, context)
-                candidate = build_anomaly_event(score, severity, context, vector=vector)
-                get_observability_metrics().anomalies_detected.labels(
-                    candidate.anomaly_type or "unknown",
-                    candidate.severity.name,
-                    candidate.entity_type,
-                ).inc()
-                self.pipeline.record_anomaly(entity_id, score.timestamp)
-                alert = self.dedup.process(candidate)
-                if alert is None:
-                    suppressed = True
-                else:
-                    self.anomaly_store.add(alert)
-                    self._remember_alert_context(alert.event_id, score.details)
+    # ------------------------------------------------------------------ #
+    # Batch scoring (Day 25)
+    # ------------------------------------------------------------------ #
+    @property
+    def batch_scoring_available(self) -> bool:
+        """Whether :meth:`evaluate_batch` can beat scoring one event at a time.
+
+        Batching pays off through the members that run one vectorised call per batch (the LSTMs
+        and the Isolation Forest). With only the statistical detector loaded, ``detect_many`` is
+        the same per-event loop, so the engine keeps the plain path.
+        """
+        return self.models.is_loaded and not self.models.active.degraded
+
+    def evaluate_batch(
+        self, items: Sequence[tuple[KafkaMessage, Mapping[str, Any]]]
+    ) -> list[Evaluation | Exception]:
+        """Score several events with one batched model call per ensemble member.
+
+        The result for each event is the one :meth:`evaluate` would give, in the same order:
+
+        * Events are split into *waves* in which every entity appears once. A wave's events are
+          ingested (windows, cache, features) one after another, then scored together, so an
+          entity's second event never sees the window of its third. Waves run in arrival order,
+          which keeps each entity's events strictly ordered.
+        * Scoring (``EnsembleDetector.detect_many``) is the only step that is batched; alerting,
+          calibration and de-duplication run per event, in arrival order within a wave.
+
+        A failing event yields its exception in its slot and never aborts the others.
+
+        Args:
+            items: ``(message, raw)`` pairs, as for :meth:`evaluate`.
+
+        Returns:
+            One :class:`Evaluation` (or the exception that event raised) per item.
+        """
+        results: list[Evaluation | Exception | None] = [None] * len(items)
+        active = self.models.active  # one reference for the whole batch (hot-swap safe)
+        for wave in self._waves(items):
+            with self._lock:
+                staged: dict[str, list[tuple[int, EnsembleDetector, Any, Any]]] = {}
+                for index in wave:
+                    message = items[index][0]
+                    try:
+                        ensemble = active.ensembles[message.source_type]
+                        outcome, vector = self._ingest(message)
+                    except Exception as error:  # noqa: BLE001 - reported in the slot
+                        results[index] = error
+                        continue
+                    staged.setdefault(message.source_type, []).append(
+                        (index, ensemble, outcome, vector)
+                    )
+                for entries in staged.values():
+                    self._score_group(items, entries, results)
+        return [r if r is not None else RuntimeError("event was not scored") for r in results]
+
+    @staticmethod
+    def _waves(items: Sequence[tuple[KafkaMessage, Mapping[str, Any]]]) -> list[list[int]]:
+        """Split item indices into consecutive groups that hold each entity at most once."""
+        waves: list[list[int]] = []
+        current: list[int] = []
+        seen: set[str] = set()
+        for index, (message, _) in enumerate(items):
+            if message.entity_id in seen:
+                waves.append(current)
+                current, seen = [], set()
+            current.append(index)
+            seen.add(message.entity_id)
+        if current:
+            waves.append(current)
+        return waves
+
+    def _score_group(
+        self,
+        items: Sequence[tuple[KafkaMessage, Mapping[str, Any]]],
+        entries: list[tuple[int, EnsembleDetector, Any, Any]],
+        results: list[Evaluation | Exception | None],
+    ) -> None:
+        """Score one source type's events of a wave with a single ``detect_many`` call."""
+        ensemble = entries[0][1]
+        entity_ids = [items[index][0].entity_id for index, *_ in entries]
+        raws = [items[index][1] for index, *_ in entries]
+        vectors = [vector for *_, vector in entries]
+        try:
+            scores: list[EnsembleAnomalyScore] | None = ensemble.detect_many(
+                entity_ids, events=raws, vectors=vectors
+            )
+        except Exception as error:  # noqa: BLE001 - one event must not sink the rest
+            _log.warning("batch_scoring_failed", events=len(entries), error=repr(error))
+            scores = None
+        for slot, (index, member_ensemble, outcome, vector) in enumerate(entries):
+            try:
+                score = (
+                    scores[slot]
+                    if scores is not None
+                    else member_ensemble.detect(entity_ids[slot], event=raws[slot], vector=vector)
+                )
+                results[index] = self._finish(raws[slot], score, outcome, vector)
+            except Exception as error:  # noqa: BLE001 - reported in the slot
+                results[index] = error
+
+    def _ingest(self, message: KafkaMessage) -> tuple[Any, Any]:
+        """Aggregate ``message`` into its windows, cache them and compute the feature vector.
+
+        Call with ``self._lock`` held. Returns ``(ingest outcome, FeatureVector | None)``.
+        """
+        outcome = self.aggregator.process_message(message)
+        for window in outcome.features:
+            self.cache.store_features(window.entity_id, window, self.cfg.features.cache_ttl_s)
+        return outcome, self.pipeline.process(message.entity_id)
+
+    def _finish(
+        self, raw: Mapping[str, Any], score: EnsembleAnomalyScore, outcome: Any, vector: Any
+    ) -> Evaluation:
+        """Calibrate, score severity, de-duplicate and store the alert for one scored event.
+
+        Call with ``self._lock`` held.
+        """
+        entity_id = score.entity_id
+        self._apply_calibration(entity_id, score)
+
+        alert = None
+        suppressed = False
+        severity = None
+        if score.is_anomaly:
+            context = EntityContext.from_event(raw)
+            severity = self.severity.score(score, context)
+            candidate = build_anomaly_event(score, severity, context, vector=vector)
+            get_observability_metrics().anomalies_detected.labels(
+                candidate.anomaly_type or "unknown",
+                candidate.severity.name,
+                candidate.entity_type,
+            ).inc()
+            self.pipeline.record_anomaly(entity_id, score.timestamp)
+            alert = self.dedup.process(candidate)
+            if alert is None:
+                suppressed = True
+            else:
+                self.anomaly_store.add(alert)
+                self._remember_alert_context(alert.event_id, score.details)
         return Evaluation(
             score=score, outcome=outcome, severity=severity, alert=alert, suppressed=suppressed
         )

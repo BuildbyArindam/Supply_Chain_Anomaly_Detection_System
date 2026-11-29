@@ -1,0 +1,9 @@
+# Overlay for profiling the API with py-spy (Day 25). Use together with the full stack:
+#   docker compose -f docker/docker-compose.full.yml -f docker/docker-compose.profile.yml up -d
+# py-spy attaches with ptrace, which containers drop by default.
+services:
+  api:
+    cap_add:
+      - SYS_PTRACE
+    security_opt:
+      - seccomp:unconfined
