@@ -1,5 +1,6 @@
 # Full stack: Kafka (KRaft) + topic setup + Kafka UI + simulator + API/streaming inference +
-# dashboard + Prometheus. Run it from the project root:
+# dashboard + Prometheus + Alertmanager + alert webhook logger + Grafana. Run it from the project
+# root:
 #
 #   ./scripts/docker-start.sh            # dev profile (docker/.env.dev)
 #   ./scripts/docker-start.sh prod       # prod profile (docker/.env.prod)
@@ -182,10 +183,14 @@ services:
 
   prometheus:
     image: prom/prometheus:latest
+    depends_on:
+      alertmanager:
+        condition: service_healthy
     ports:
       - "9090:9090"
     volumes:
       - ../configs/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../configs/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://localhost:9090/-/healthy || exit 1"]
       interval: 15s
@@ -194,8 +199,77 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  # Receives the alerts Prometheus fires, groups / de-duplicates them and routes them to
+  # receivers (configs/alertmanager.yml). Dev default: the alert-webhook logger below.
+  alertmanager:
+    image: prom/alertmanager:latest
+    depends_on:
+      alert-webhook:
+        condition: service_healthy
+    ports:
+      - "9093:9093"
+    volumes:
+      - ../configs/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:9093/-/healthy || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  # Dev webhook receiver: appends every Alertmanager notification to alerts.jsonl (stdlib only).
+  # Not published to the host; read it with `docker compose exec alert-webhook tail -f ...`.
+  alert-webhook:
+    image: python:3.11-slim
+    command: ["python", "/app/alert_webhook_logger.py", "--port", "5001"]
+    environment:
+      ALERT_LOG: /var/log/scad-alerts/alerts.jsonl
+    volumes:
+      - ../scripts/alert_webhook_logger.py:/app/alert_webhook_logger.py:ro
+      - alert_logs:/var/log/scad-alerts
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:5001/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+
+  # Dashboards: the datasource and configs/grafana/dashboard.json are provisioned from files, so
+  # a fresh container already shows data. Sign in with admin / $GRAFANA_ADMIN_PASSWORD (default
+  # "admin": set it in your shell for anything that is not a local demo).
+  grafana:
+    image: grafana/grafana:latest
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ../configs/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../configs/grafana/dashboard.json:/var/lib/grafana/dashboards/scad-overview.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:3000/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
 volumes:
   kafka_data:
   model_registry:
   feedback_data:
   anomaly_snapshots:
+  alert_logs:
+  alertmanager_data:
+  grafana_data:

@@ -61,6 +61,7 @@ from src.models.ensemble_detector import (
     best_f1_threshold,
 )
 from src.utils.logger import get_logger
+from src.utils.metrics import get_observability_metrics
 
 if TYPE_CHECKING:
     from src.models.ensemble_detector import EnsembleDetector
@@ -1256,6 +1257,7 @@ class FeedbackProcessor:
         """
         validate_feedback(event)
         replaced = self.store.add(event)
+        get_observability_metrics().feedback_events.labels(event.feedback_type).inc()
         adjustment: float | None = None
         alert: ModelDriftAlert | None = None
         if event.is_label:

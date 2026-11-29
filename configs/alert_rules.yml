@@ -1,0 +1,118 @@
+# Prometheus alerting rules (Day 24). Loaded by configs/prometheus.yml; Prometheus evaluates them
+# and sends firing alerts to Alertmanager (configs/alertmanager.yml), which routes them.
+#
+# Thresholds mirror observability.alerting / observability.slo in configs/config.yaml.
+# Every alert carries a `runbook` annotation pointing at its section in docs/runbooks/alert_runbooks.md.
+groups:
+  - name: scad-detection
+    rules:
+      - alert: HighDetectionLatency
+        # p99 of producer-timestamp -> verdict over the last 5 minutes, above the 500 ms SLO.
+        expr: |
+          histogram_quantile(
+            0.99,
+            sum by (le) (rate(scad_detection_latency_seconds_bucket[5m]))
+          ) > 0.5
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Detection latency p99 is {{ $value | humanizeDuration }} (SLO 500ms)"
+          description: "End-to-end detection latency p99 has been above 500 ms for 5 minutes."
+          runbook: "docs/runbooks/alert_runbooks.md#highdetectionlatency"
+          dashboard: "Grafana > SCAD > Detection latency P50/P95/P99"
+
+      - alert: DetectionLatencyFastBurn
+        # 99% of events should be scored within 500 ms (error budget 1%). Burning the budget more
+        # than 14.4x too fast over both 5 min and 1 h would use 2% of a 30-day budget in an hour.
+        expr: |
+          (
+            1 - (
+              sum(rate(scad_detection_latency_seconds_bucket{le="0.5"}[5m]))
+              / sum(rate(scad_detection_latency_seconds_count[5m]))
+            )
+          ) / 0.01 > 14.4
+          and
+          (
+            1 - (
+              sum(rate(scad_detection_latency_seconds_bucket{le="0.5"}[1h]))
+              / sum(rate(scad_detection_latency_seconds_count[1h]))
+            )
+          ) / 0.01 > 14.4
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Latency SLO error budget is burning {{ $value | printf \"%.1f\" }}x too fast"
+          description: "Both the 5 m and 1 h burn rates of the 500 ms / 99% latency SLO exceed 14.4."
+          runbook: "docs/runbooks/alert_runbooks.md#detectionlatencyfastburn"
+          dashboard: "Grafana > SCAD > SLO burn rate"
+
+      - alert: InferenceBackpressureSustained
+        expr: max_over_time(scad_backpressure_active[5m]) == 1 and min_over_time(scad_backpressure_active[5m]) == 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Inference engine has been sampling events for 5 minutes"
+          description: "The inference queue stayed above its limit, so non-critical events are skipped."
+          runbook: "docs/runbooks/alert_runbooks.md#inferencebackpressuresustained"
+          dashboard: "Grafana > SCAD > Detection latency P50/P95/P99"
+
+  - name: scad-streaming
+    rules:
+      - alert: KafkaLagHigh
+        expr: sum by (topic) (scad_kafka_consumer_lag) > 10000
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Consumer lag on {{ $labels.topic }} is {{ $value | printf \"%.0f\" }} messages"
+          description: "The consumer group is more than 10000 messages behind on {{ $labels.topic }}."
+          runbook: "docs/runbooks/alert_runbooks.md#kafkalaghigh"
+          dashboard: "Grafana > SCAD > Kafka consumer lag"
+
+  - name: scad-models
+    rules:
+      - alert: ModelF1Degradation
+        expr: min by (model) (scad_model_f1_score) < 0.7
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "F1 of {{ $labels.model }} is {{ $value | printf \"%.2f\" }} (floor 0.70)"
+          description: "The loaded {{ $labels.model }} model was saved with an F1 below 0.7."
+          runbook: "docs/runbooks/alert_runbooks.md#modelf1degradation"
+          dashboard: "Grafana > SCAD > False positive rate"
+
+      - alert: HighFalsePositiveRate
+        # Share of analyst verdicts that were false positives in the last hour (SLO: below 15%).
+        # Needs at least 20 verdicts so one wrong click does not page anyone.
+        expr: |
+          (
+            sum(increase(scad_feedback_events_total{feedback_type="false_positive"}[1h]))
+            / sum(increase(scad_feedback_events_total{feedback_type=~"false_positive|true_positive"}[1h]))
+          ) > 0.15
+          and
+          sum(increase(scad_feedback_events_total{feedback_type=~"false_positive|true_positive"}[1h])) >= 20
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of analyst verdicts in the last hour were false positives"
+          description: "The false positive rate is above the 15% SLO."
+          runbook: "docs/runbooks/alert_runbooks.md#highfalsepositiverate"
+          dashboard: "Grafana > SCAD > False positive rate (rolling 1h)"
+
+  - name: scad-availability
+    rules:
+      - alert: ApiDown
+        expr: up{job="scad-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus cannot scrape the API / inference service"
+          description: "up{job=\"scad-api\"} has been 0 for a minute; detection may be stopped."
+          runbook: "docs/runbooks/alert_runbooks.md#apidown"
+          dashboard: "Prometheus > Status > Targets"

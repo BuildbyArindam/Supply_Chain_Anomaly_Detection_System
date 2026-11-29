@@ -63,12 +63,17 @@ def test_services_ports_and_volumes():
         "api",
         "dashboard",
         "prometheus",
+        "alertmanager",
+        "alert-webhook",
+        "grafana",
     }
     assert "9092:9092" in services["kafka"]["ports"]
     assert "8080:8080" in services["kafka-ui"]["ports"]
     assert "8000:8000" in services["api"]["ports"]
     assert "8050:8050" in services["dashboard"]["ports"]
     assert "9090:9090" in services["prometheus"]["ports"]
+    assert "9093:9093" in services["alertmanager"]["ports"]
+    assert "3000:3000" in services["grafana"]["ports"]
     assert {"model_registry", "feedback_data", "anomaly_snapshots"} <= set(compose["volumes"])
     assert "model_registry:/app/models" in services["api"]["volumes"]
 

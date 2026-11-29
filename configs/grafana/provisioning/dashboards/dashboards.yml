@@ -1,0 +1,14 @@
+# Grafana dashboard provisioning (Day 24): load every JSON file in /var/lib/grafana/dashboards.
+# docker-compose.full.yml mounts configs/grafana/dashboard.json there.
+apiVersion: 1
+
+providers:
+  - name: scad
+    orgId: 1
+    folder: SCAD
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false # edit configs/grafana/dashboard.json instead; it is the source of truth
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards

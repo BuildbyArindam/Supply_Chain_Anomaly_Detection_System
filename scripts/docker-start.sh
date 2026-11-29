@@ -19,7 +19,7 @@ DO_BUILD=1
 TIMEOUT_S=300
 # Long-running services to wait for. kafka-init is a one-shot job: compose already makes the other
 # services wait for it, so it needs no check of its own.
-SERVICES=(kafka kafka-ui simulator api dashboard prometheus)
+SERVICES=(kafka kafka-ui simulator api dashboard prometheus alertmanager alert-webhook grafana)
 
 usage() {
   sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
@@ -68,7 +68,7 @@ compose() { docker compose -f "$COMPOSE_FILE" "$@"; }
 
 # --- Pull, build, start --------------------------------------------------------
 if ((DO_PULL)); then
-  log "pulling images (kafka, kafka-ui, prometheus)"
+  log "pulling images (kafka, kafka-ui, prometheus, alertmanager, grafana)"
   # --ignore-buildable skips the three images this repo builds itself.
   compose pull --ignore-buildable || log "pull failed, continuing with local images"
 fi
