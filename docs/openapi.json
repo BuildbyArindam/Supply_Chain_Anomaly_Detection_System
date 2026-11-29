@@ -1,0 +1,2228 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Supply Chain Anomaly Detection API",
+    "description": "\nReal-time anomaly detection for supply-chain streams (warehouse sensors, vehicle GPS,\ninventory). Events are scored by an ensemble of a statistical detector, an Isolation Forest and\ntwo LSTM models; the service falls back to the statistical detector when no trained model is\navailable. Alerts are enriched with a severity level and business-impact weighted score.\n\n**Rate limits** (per client IP): `/predict` 100 requests/min, `/batch-predict` 10 requests/min.\nExceeding them returns `429` with a `Retry-After` header.\n",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/v1/predict": {
+      "post": {
+        "tags": [
+          "detection"
+        ],
+        "summary": "Score one event",
+        "description": "Score a single warehouse / vehicle / inventory event.\n\nThe event updates the entity's rolling windows, so scoring is stateful: send an entity's\nevents in time order. Anomalies are also stored and returned by ``GET /anomalies``.",
+        "operationId": "predict_api_v1_predict_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SensorEventRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnomalyDetectionResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/batch-predict": {
+      "post": {
+        "tags": [
+          "detection"
+        ],
+        "summary": "Score up to 100 events",
+        "description": "Score events in the order given (results keep that order).",
+        "operationId": "batch_predict_api_v1_batch_predict_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchPredictRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchPredictResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Batch larger than the configured maximum",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/anomalies": {
+      "get": {
+        "tags": [
+          "detection"
+        ],
+        "summary": "List recent alerts",
+        "description": "Alerts from the in-memory store, newest first, with optional filters.",
+        "operationId": "list_anomalies_api_v1_anomalies_get",
+        "parameters": [
+          {
+            "name": "entity_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Exact entity id",
+              "title": "Entity Id"
+            },
+            "description": "Exact entity id"
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "INFO",
+                    "WARNING",
+                    "CRITICAL",
+                    "EMERGENCY"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          },
+          {
+            "name": "anomaly_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "point",
+                    "contextual",
+                    "collective"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Anomaly Type"
+            }
+          },
+          {
+            "name": "start_time",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ISO 8601, inclusive",
+              "title": "Start Time"
+            },
+            "description": "ISO 8601, inclusive"
+          },
+          {
+            "name": "end_time",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ISO 8601, inclusive",
+              "title": "End Time"
+            },
+            "description": "ISO 8601, inclusive"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnomalyListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/anomalies/{event_id}": {
+      "get": {
+        "tags": [
+          "detection"
+        ],
+        "summary": "Get one alert",
+        "description": "Return the full alert record, including top contributing features when available.",
+        "operationId": "get_anomaly_api_v1_anomalies__event_id__get",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnomalyEventModel"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or evicted alert",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/feedback": {
+      "post": {
+        "tags": [
+          "feedback"
+        ],
+        "summary": "Give feedback on an alert",
+        "description": "Record an analyst verdict and learn from it.\n\n* ``false_positive`` / ``true_positive``: the alert's ``false_positive_marked`` flag follows\n  the latest verdict, the entity's decision threshold is recalibrated (a burst of false\n  positives raises it, missed detections lower it) and the verdict feeds the periodic\n  ensemble recalibration and the drift detector.\n* ``severity_adjustment``: records the severity the analyst thinks is right\n  (``corrected_severity``).\n* ``missed_detection``: with ``true_positive``, reports a real anomaly the system did not alert\n  on; pass ``entity_id`` when there is no stored alert to point at.\n\nA second verdict of the same kind from the same analyst on the same alert replaces the first\n(``replaced_previous`` is then true) and is not counted twice by the calibrators.",
+        "operationId": "submit_feedback_api_v1_feedback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or evicted alert",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/feedback/stats": {
+      "get": {
+        "tags": [
+          "feedback"
+        ],
+        "summary": "Feedback statistics",
+        "description": "Return true / false positive tallies overall, per flagging detector and per entity.",
+        "operationId": "feedback_stats_api_v1_feedback_stats_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackStatsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/feedback/analytics": {
+      "get": {
+        "tags": [
+          "feedback"
+        ],
+        "summary": "Feedback analytics, calibration state and drift",
+        "description": "Summarise the feedback loop.\n\nFalse-positive rates (overall, last hour, last 24 h), the noisiest entities, entities whose\nthreshold was adjusted, severity corrections, the latest ensemble recalibration (weights\nbefore / after, estimated false-positive reduction) and the drift detector's state.",
+        "operationId": "feedback_analytics_api_v1_feedback_analytics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Feedback Analytics Api V1 Feedback Analytics Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/feedback/timeline": {
+      "get": {
+        "tags": [
+          "feedback"
+        ],
+        "summary": "Daily false-positive rate and feedback volume",
+        "description": "Per-day false-positive rates, the day x hour feedback volume and per-entity tallies.\n\nDays are UTC calendar days ending today; a day without verdicts has a ``null`` rate. Feeds the\ndashboard's feedback analytics.",
+        "operationId": "feedback_timeline_api_v1_feedback_timeline_get",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 90,
+              "minimum": 1,
+              "default": 7,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Feedback Timeline Api V1 Feedback Timeline Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/feedback/recalibrate": {
+      "post": {
+        "tags": [
+          "feedback"
+        ],
+        "summary": "Run the ensemble recalibration now",
+        "description": "Recalibrate the meta-learner and LSTM temperature from the unused verdicts right now.\n\nNormally this runs every 30 minutes or after 50 new verdicts. The minimum-data checks still\napply: with too few labelled verdicts the report says ``skipped`` and why.",
+        "operationId": "recalibrate_now_api_v1_feedback_recalibrate_post",
+        "parameters": [
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Recalibrate Now Api V1 Feedback Recalibrate Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/models": {
+      "get": {
+        "tags": [
+          "models"
+        ],
+        "summary": "List registry models and versions",
+        "description": "Every model type in the registry with its versions (newest first) and saved metrics.",
+        "operationId": "list_models_api_v1_models_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/models/current": {
+      "get": {
+        "tags": [
+          "models"
+        ],
+        "summary": "Active configuration",
+        "description": "Which models serve traffic, how the ensemble combines them, and any load errors.",
+        "operationId": "current_models_api_v1_models_current_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentModelsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/models/reload": {
+      "post": {
+        "tags": [
+          "models"
+        ],
+        "summary": "Hot-reload models from the registry",
+        "description": "Rebuild the ensembles from the newest registry versions and swap them in.\n\nRequests in flight finish on the old models. If loading fails the old models keep serving.\nProtected by ``X-API-Key`` when the ``API_ADMIN_KEY`` environment variable is set.",
+        "operationId": "reload_models_api_v1_models_reload_post",
+        "parameters": [
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReloadResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid X-API-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Reload failed; old models keep serving",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/models/retraining": {
+      "get": {
+        "tags": [
+          "models"
+        ],
+        "summary": "Retraining history and the challenger awaiting review",
+        "description": "Return what the dashboard's model-health page shows about continuous retraining.",
+        "operationId": "retraining_api_v1_models_retraining_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Retraining Api V1 Models Retraining Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/models/promote": {
+      "post": {
+        "tags": [
+          "models"
+        ],
+        "summary": "Promote the challenger model",
+        "description": "Make the waiting challenger the serving model (protected by ``X-API-Key`` when set).",
+        "operationId": "promote_challenger_api_v1_models_promote_post",
+        "parameters": [
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Promote Challenger Api V1 Models Promote Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid X-API-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No challenger is waiting for review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The challenger could not be promoted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/models/reject": {
+      "post": {
+        "tags": [
+          "models"
+        ],
+        "summary": "Reject the challenger model",
+        "description": "Discard the waiting challenger; the champion keeps serving.",
+        "operationId": "reject_challenger_api_v1_models_reject_post",
+        "parameters": [
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Reject Challenger Api V1 Models Reject Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid X-API-Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No challenger is waiting for review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The challenger could not be promoted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/telemetry/entities": {
+      "get": {
+        "tags": [
+          "telemetry"
+        ],
+        "summary": "Latest reading of every live entity",
+        "description": "Latest plotted signal, unit, zone and healthy range per entity, sorted by id.",
+        "operationId": "list_entities_api_v1_telemetry_entities_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response List Entities Api V1 Telemetry Entities Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/telemetry/{entity_id}": {
+      "get": {
+        "tags": [
+          "telemetry"
+        ],
+        "summary": "Recent readings of one entity",
+        "description": "Return the readings of the last ``lookback_seconds`` (event time), oldest first.",
+        "operationId": "get_timeseries_api_v1_telemetry__entity_id__get",
+        "parameters": [
+          {
+            "name": "entity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Entity Id"
+            }
+          },
+          {
+            "name": "lookback_seconds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 3600,
+              "minimum": 1,
+              "default": 300.0,
+              "title": "Lookback Seconds"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Timeseries Api V1 Telemetry  Entity Id  Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or expired entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stream/alerts": {
+      "get": {
+        "tags": [
+          "stream"
+        ],
+        "summary": "Live alerts (Server-Sent Events)",
+        "description": "Stream every new alert as it is detected.\n\nBrowsers reconnect automatically and resume from the last id they saw. At most\n``dashboard.max_sse_connections`` streams are served at once.",
+        "operationId": "stream_alerts_api_v1_stream_alerts_get",
+        "parameters": [
+          {
+            "name": "min_severity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "INFO",
+                    "WARNING",
+                    "CRITICAL",
+                    "EMERGENCY"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Lowest level",
+              "title": "Min Severity"
+            },
+            "description": "Lowest level"
+          },
+          {
+            "name": "last_event_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Replay from this id",
+              "title": "Last Event Id"
+            },
+            "description": "Replay from this id"
+          },
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SSE stream of alerts",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/event-stream": {}
+            }
+          },
+          "503": {
+            "description": "All connection slots are in use"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stream/status": {
+      "get": {
+        "tags": [
+          "stream"
+        ],
+        "summary": "State of the alert stream",
+        "description": "Open connections, the limit and how many alerts were broadcast.",
+        "operationId": "stream_status_api_v1_stream_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Stream Status Api V1 Stream Status Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Health check",
+        "description": "Report liveness and readiness (always HTTP 200 while the process is up).\n\n``status`` is ``degraded`` when the service can answer but is not at full strength:\nstatistical fallback only, or Kafka unreachable.",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AnomalyDetectionResponse": {
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "title": "Entity Id"
+          },
+          "source_type": {
+            "type": "string",
+            "enum": [
+              "warehouse",
+              "vehicle",
+              "inventory"
+            ],
+            "title": "Source Type"
+          },
+          "timestamp": {
+            "type": "string",
+            "title": "Timestamp"
+          },
+          "is_anomaly": {
+            "type": "boolean",
+            "title": "Is Anomaly"
+          },
+          "anomaly_score": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Anomaly Score",
+            "description": "Ensemble score; 0.5 is the boundary."
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence"
+          },
+          "anomaly_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "point",
+                  "contextual",
+                  "collective"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anomaly Type"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "INFO",
+                  "WARNING",
+                  "CRITICAL",
+                  "EMERGENCY"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity",
+            "description": "Only set when ``is_anomaly`` is true."
+          },
+          "severity_score": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity Score"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id",
+            "description": "Id of the stored alert (see GET /api/v1/anomalies/{event_id})."
+          },
+          "alert_suppressed": {
+            "type": "boolean",
+            "title": "Alert Suppressed",
+            "description": "True when an alert for this entity is already open (dedup).",
+            "default": false
+          },
+          "method": {
+            "type": "string",
+            "title": "Method",
+            "description": "``meta_learner``, ``weighted_average`` or ``none``."
+          },
+          "models_used": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Models Used"
+          },
+          "individual_scores": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Individual Scores"
+          },
+          "recommended_action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Action"
+          },
+          "warming_up": {
+            "type": "boolean",
+            "title": "Warming Up",
+            "description": "No detector had enough history yet (cold start).",
+            "default": false
+          },
+          "ingest_status": {
+            "type": "string",
+            "title": "Ingest Status",
+            "description": "What the stream aggregator did with the event.",
+            "default": "emitted"
+          },
+          "processing_ms": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Processing Ms"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "entity_id",
+          "source_type",
+          "timestamp",
+          "is_anomaly",
+          "anomaly_score",
+          "confidence",
+          "method",
+          "processing_ms"
+        ],
+        "title": "AnomalyDetectionResponse",
+        "description": "The verdict for one event.",
+        "examples": [
+          {
+            "alert_suppressed": false,
+            "anomaly_score": 0.93,
+            "anomaly_type": "point",
+            "confidence": 0.86,
+            "entity_id": "wh1-A-temp-01",
+            "event_id": "5f0c3a9e-2d57-4b8d-9d1e-0a8e0e7c5d11",
+            "individual_scores": {
+              "statistical": 0.93
+            },
+            "is_anomaly": true,
+            "method": "weighted_average",
+            "models_used": [
+              "statistical"
+            ],
+            "processing_ms": 3.2,
+            "recommended_action": "IMMEDIATE ACTION: inspect the cold-storage unit.",
+            "severity": "EMERGENCY",
+            "severity_score": 0.97,
+            "source_type": "warehouse",
+            "timestamp": "2026-11-24T08:00:00Z",
+            "warming_up": false
+          }
+        ]
+      },
+      "AnomalyEventModel": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "entity_id": {
+            "type": "string",
+            "title": "Entity Id"
+          },
+          "entity_type": {
+            "type": "string",
+            "title": "Entity Type"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp"
+          },
+          "anomaly_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "point",
+                  "contextual",
+                  "collective"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anomaly Type"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "INFO",
+              "WARNING",
+              "CRITICAL",
+              "EMERGENCY"
+            ],
+            "title": "Severity"
+          },
+          "raw_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Value"
+          },
+          "expected_range": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Range"
+          },
+          "top_contributing_features": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Top Contributing Features"
+          },
+          "recommended_action": {
+            "type": "string",
+            "title": "Recommended Action"
+          },
+          "is_resolved": {
+            "type": "boolean",
+            "title": "Is Resolved"
+          },
+          "false_positive_marked": {
+            "type": "boolean",
+            "title": "False Positive Marked"
+          },
+          "severity_score": {
+            "type": "number",
+            "title": "Severity Score"
+          },
+          "ensemble_score": {
+            "type": "number",
+            "title": "Ensemble Score"
+          },
+          "confidence": {
+            "type": "number",
+            "title": "Confidence"
+          },
+          "business_impact": {
+            "type": "number",
+            "title": "Business Impact"
+          },
+          "individual_scores": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Individual Scores"
+          },
+          "first_seen": {
+            "type": "string",
+            "format": "date-time",
+            "title": "First Seen"
+          },
+          "last_seen": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last Seen"
+          },
+          "occurrence_count": {
+            "type": "integer",
+            "title": "Occurrence Count"
+          },
+          "escalated_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "INFO",
+                  "WARNING",
+                  "CRITICAL",
+                  "EMERGENCY"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Escalated From"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "event_id",
+          "entity_id",
+          "entity_type",
+          "timestamp",
+          "anomaly_type",
+          "severity",
+          "raw_value",
+          "expected_range",
+          "top_contributing_features",
+          "recommended_action",
+          "is_resolved",
+          "false_positive_marked",
+          "severity_score",
+          "ensemble_score",
+          "confidence",
+          "business_impact",
+          "individual_scores",
+          "first_seen",
+          "last_seen",
+          "occurrence_count"
+        ],
+        "title": "AnomalyEventModel",
+        "description": "The canonical alert record (see ``AnomalyEvent.to_dict``)."
+      },
+      "AnomalyListResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Matches before ``limit`` / ``offset``."
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AnomalyEventModel"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "total",
+          "limit",
+          "offset",
+          "items"
+        ],
+        "title": "AnomalyListResponse",
+        "description": "A page of alerts, newest first."
+      },
+      "BatchPredictRequest": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/SensorEventRequest"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Events"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "events"
+        ],
+        "title": "BatchPredictRequest",
+        "description": "Up to 100 events, scored in the order given.",
+        "examples": [
+          {
+            "events": [
+              {
+                "payload": {
+                  "metadata": {
+                    "storage_type": "cold_storage",
+                    "zone": "A"
+                  },
+                  "reading_type": "temperature",
+                  "sensor_id": "wh1-A-temp-01",
+                  "timestamp": "2026-11-24T08:00:00Z",
+                  "unit": "C",
+                  "value": 11.7,
+                  "warehouse_id": "wh1"
+                },
+                "source_type": "warehouse"
+              },
+              {
+                "payload": {
+                  "heading": 87.5,
+                  "latitude": 22.5726,
+                  "longitude": 88.3639,
+                  "route_adherence_score": 0.31,
+                  "speed_kmh": 142.0,
+                  "timestamp": "2026-11-24T08:00:10Z",
+                  "vehicle_id": "veh-007"
+                },
+                "source_type": "vehicle"
+              }
+            ]
+          }
+        ]
+      },
+      "BatchPredictResponse": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "anomalies": {
+            "type": "integer",
+            "title": "Anomalies"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/AnomalyDetectionResponse"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "count",
+          "anomalies",
+          "results"
+        ],
+        "title": "BatchPredictResponse",
+        "description": "One response per request event, in request order."
+      },
+      "CurrentModelsResponse": {
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "title": "Generation",
+            "description": "Incremented by every successful (re)load."
+          },
+          "loaded_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Loaded At"
+          },
+          "degraded": {
+            "type": "boolean",
+            "title": "Degraded",
+            "description": "Only the statistical fallback is serving."
+          },
+          "versions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Versions",
+            "description": "Registry version of each loaded model type."
+          },
+          "ensembles": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/EnsembleInfo"
+            },
+            "type": "object",
+            "title": "Ensembles"
+          },
+          "load_errors": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Load Errors",
+            "description": "Models that exist but failed to load."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "generation",
+          "loaded_at",
+          "degraded",
+          "versions",
+          "ensembles",
+          "load_errors"
+        ],
+        "title": "CurrentModelsResponse",
+        "description": "The active model configuration."
+      },
+      "EnsembleInfo": {
+        "properties": {
+          "members": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Members"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "meta_learner",
+              "weighted_average"
+            ],
+            "title": "Method"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "members",
+          "method"
+        ],
+        "title": "EnsembleInfo",
+        "description": "How one source type is scored."
+      },
+      "ErrorResponse": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorResponse",
+        "description": "Error body of non-validation failures."
+      },
+      "FeedbackGroupStats": {
+        "properties": {
+          "true_positive": {
+            "type": "integer",
+            "title": "True Positive",
+            "default": 0
+          },
+          "false_positive": {
+            "type": "integer",
+            "title": "False Positive",
+            "default": 0
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 0
+          },
+          "false_positive_rate": {
+            "type": "number",
+            "title": "False Positive Rate",
+            "default": 0.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FeedbackGroupStats",
+        "description": "True / false positive tallies plus the derived false-positive rate."
+      },
+      "FeedbackRequest": {
+        "properties": {
+          "anomaly_event_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Anomaly Event Id"
+          },
+          "feedback_type": {
+            "type": "string",
+            "enum": [
+              "false_positive",
+              "true_positive",
+              "severity_adjustment"
+            ],
+            "title": "Feedback Type"
+          },
+          "analyst_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Analyst Id",
+            "default": "anonymous"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "corrected_severity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "INFO",
+                  "WARNING",
+                  "CRITICAL",
+                  "EMERGENCY"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corrected Severity",
+            "description": "The right severity; required for ``severity_adjustment``."
+          },
+          "missed_detection": {
+            "type": "boolean",
+            "title": "Missed Detection",
+            "description": "``true_positive`` only: the system did NOT alert on a real anomaly. Needs ``entity_id`` when ``anomaly_event_id`` is not a stored alert.",
+            "default": false
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id",
+            "description": "Only for a missed detection."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "anomaly_event_id",
+          "feedback_type"
+        ],
+        "title": "FeedbackRequest",
+        "description": "An analyst's verdict on one alert.",
+        "examples": [
+          {
+            "analyst_id": "analyst-42",
+            "anomaly_event_id": "5f0c3a9e-2d57-4b8d-9d1e-0a8e0e7c5d11",
+            "feedback_type": "false_positive",
+            "notes": "Door was open during stock-take."
+          }
+        ]
+      },
+      "FeedbackResponse": {
+        "properties": {
+          "feedback_id": {
+            "type": "string",
+            "title": "Feedback Id"
+          },
+          "anomaly_event_id": {
+            "type": "string",
+            "title": "Anomaly Event Id"
+          },
+          "entity_id": {
+            "type": "string",
+            "title": "Entity Id"
+          },
+          "feedback_type": {
+            "type": "string",
+            "enum": [
+              "false_positive",
+              "true_positive",
+              "severity_adjustment"
+            ],
+            "title": "Feedback Type"
+          },
+          "analyst_id": {
+            "type": "string",
+            "title": "Analyst Id"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp"
+          },
+          "replaced_previous": {
+            "type": "boolean",
+            "title": "Replaced Previous",
+            "description": "True when this analyst had already rated the alert (verdict replaced)."
+          },
+          "corrected_severity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "INFO",
+                  "WARNING",
+                  "CRITICAL",
+                  "EMERGENCY"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corrected Severity"
+          },
+          "missed_detection": {
+            "type": "boolean",
+            "title": "Missed Detection",
+            "default": false
+          },
+          "threshold_adjustment": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold Adjustment",
+            "description": "The entity's decision-threshold adjustment after this verdict (labels only)."
+          },
+          "drift_alert_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drift Alert Id",
+            "description": "Set when this verdict made the drift detector fire."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "feedback_id",
+          "anomaly_event_id",
+          "entity_id",
+          "feedback_type",
+          "analyst_id",
+          "notes",
+          "timestamp",
+          "replaced_previous"
+        ],
+        "title": "FeedbackResponse",
+        "description": "The stored verdict."
+      },
+      "FeedbackStatsResponse": {
+        "properties": {
+          "overall": {
+            "$ref": "#/components/schemas/FeedbackGroupStats"
+          },
+          "per_model": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FeedbackGroupStats"
+            },
+            "type": "object",
+            "title": "Per Model"
+          },
+          "per_entity": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FeedbackGroupStats"
+            },
+            "type": "object",
+            "title": "Per Entity"
+          },
+          "per_severity": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FeedbackGroupStats"
+            },
+            "type": "object",
+            "title": "Per Severity"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "overall",
+          "per_model",
+          "per_entity",
+          "per_severity"
+        ],
+        "title": "FeedbackStatsResponse",
+        "description": "Feedback statistics overall, per model that flagged the alert, and per entity."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded"
+            ],
+            "title": "Status"
+          },
+          "uptime_s": {
+            "type": "number",
+            "title": "Uptime S"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "models_loaded": {
+            "type": "boolean",
+            "title": "Models Loaded"
+          },
+          "degraded_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Degraded Reason"
+          },
+          "checks": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Checks"
+          },
+          "stored_anomalies": {
+            "type": "integer",
+            "title": "Stored Anomalies",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status",
+          "uptime_s",
+          "version",
+          "models_loaded"
+        ],
+        "title": "HealthResponse",
+        "description": "Liveness and readiness summary."
+      },
+      "ModelListResponse": {
+        "properties": {
+          "registry_path": {
+            "type": "string",
+            "title": "Registry Path"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelTypeInfo"
+            },
+            "type": "array",
+            "title": "Models"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "registry_path",
+          "models"
+        ],
+        "title": "ModelListResponse",
+        "description": "All models in the registry."
+      },
+      "ModelTypeInfo": {
+        "properties": {
+          "model_type": {
+            "type": "string",
+            "title": "Model Type"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/ModelVersionInfo"
+            },
+            "type": "array",
+            "title": "Versions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "model_type",
+          "versions"
+        ],
+        "title": "ModelTypeInfo",
+        "description": "A model type and its versions, newest first."
+      },
+      "ModelVersionInfo": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "metrics": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Metrics"
+          },
+          "hyperparams": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Hyperparams"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active",
+            "description": "Currently serving traffic."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "created_at",
+          "metrics",
+          "hyperparams",
+          "active"
+        ],
+        "title": "ModelVersionInfo",
+        "description": "One registry version of a model type."
+      },
+      "ReloadResponse": {
+        "properties": {
+          "reloaded": {
+            "type": "boolean",
+            "title": "Reloaded"
+          },
+          "previous_generation": {
+            "type": "integer",
+            "title": "Previous Generation"
+          },
+          "current": {
+            "$ref": "#/components/schemas/CurrentModelsResponse"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reloaded",
+          "previous_generation",
+          "current"
+        ],
+        "title": "ReloadResponse",
+        "description": "Result of ``POST /api/v1/models/reload``."
+      },
+      "SensorEventRequest": {
+        "properties": {
+          "source_type": {
+            "type": "string",
+            "enum": [
+              "warehouse",
+              "vehicle",
+              "inventory"
+            ],
+            "title": "Source Type",
+            "description": "Which simulator schema ``payload`` follows."
+          },
+          "payload": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Payload",
+            "description": "The Day 2/3 record. ``is_anomaly`` is optional (ground truth, never used)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source_type",
+          "payload"
+        ],
+        "title": "SensorEventRequest",
+        "description": "One raw event (warehouse reading, GPS fix or inventory change) to score.",
+        "examples": [
+          {
+            "payload": {
+              "metadata": {
+                "storage_type": "cold_storage",
+                "zone": "A"
+              },
+              "reading_type": "temperature",
+              "sensor_id": "wh1-A-temp-01",
+              "timestamp": "2026-11-24T08:00:00Z",
+              "unit": "C",
+              "value": 11.7,
+              "warehouse_id": "wh1"
+            },
+            "source_type": "warehouse"
+          },
+          {
+            "payload": {
+              "heading": 87.5,
+              "latitude": 22.5726,
+              "longitude": 88.3639,
+              "route_adherence_score": 0.31,
+              "speed_kmh": 142.0,
+              "timestamp": "2026-11-24T08:00:10Z",
+              "vehicle_id": "veh-007"
+            },
+            "source_type": "vehicle"
+          }
+        ]
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "detection",
+      "description": "Score events and query alerts."
+    },
+    {
+      "name": "feedback",
+      "description": "Analyst verdicts on alerts."
+    },
+    {
+      "name": "models",
+      "description": "Model versions and hot reload."
+    },
+    {
+      "name": "stream",
+      "description": "Live alerts as Server-Sent Events."
+    },
+    {
+      "name": "telemetry",
+      "description": "Latest and recent readings per entity."
+    },
+    {
+      "name": "ops",
+      "description": "Health and metrics."
+    }
+  ]
+}
