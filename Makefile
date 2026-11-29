@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help setup test-unit test-integration load-test coverage run-kafka stop-kafka kafka-check run-simulator run-consumer run-api run-streaming test-perf run-dashboard test lint format typecheck docker-build docker-up docker-down docker-logs clean e2e profile kafka-lag bench-inference bench-kafka slo-report
+.PHONY: help setup test-unit test-integration load-test coverage run-kafka stop-kafka kafka-check run-simulator run-consumer run-api run-streaming test-perf run-dashboard test lint format typecheck docker-build docker-up docker-down docker-logs clean e2e profile kafka-lag bench-inference bench-kafka slo-report docs-api docs-build docs-serve docs
 
 PYTHON_BOOTSTRAP ?= python3
 VENV   := .venv
@@ -77,6 +77,17 @@ bench-kafka: ## Kafka producer/consumer tuning before/after (needs a broker on l
 
 slo-report: ## Regenerate docs/slo_report.md from the reports/ results
 	$(PY) scripts/generate_slo_report.py
+
+docs-api: ## Regenerate docs/api_reference.md and docs/openapi.json from the FastAPI app
+	$(PY) scripts/generate_api_reference.py
+
+docs-build: docs-api ## Build the MkDocs site into site/ (warnings are errors); needs requirements-docs.txt
+	$(PY) -m mkdocs build --strict
+
+docs-serve: docs-api ## Serve the docs with live reload at http://127.0.0.1:8100
+	$(PY) -m mkdocs serve --dev-addr 127.0.0.1:8100
+
+docs: docs-build ## Alias for docs-build
 
 lint: ## Lint with ruff and check formatting with black
 	$(PY) -m ruff check .

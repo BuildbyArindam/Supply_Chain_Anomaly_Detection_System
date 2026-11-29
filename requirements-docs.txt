@@ -1,0 +1,4 @@
+# Tools to build the documentation site (make docs-build / make docs-serve).
+# Kept apart from the runtime requirements: the application does not need them.
+mkdocs==1.6.1
+mkdocs-material==9.8.2

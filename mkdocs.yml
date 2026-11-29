@@ -1,0 +1,88 @@
+site_name: Supply Chain Anomaly Detection
+site_description: Real-time anomaly detection for supply-chain streams. Architecture, decisions, model cards, API reference and deployment.
+repo_url: https://github.com/BuildbyArindam/Supply_Chain_Anomaly_Detection_System
+repo_name: BuildbyArindam/Supply_Chain_Anomaly_Detection_System
+edit_uri: edit/main/docs/
+docs_dir: docs
+site_dir: site
+
+# `mkdocs build --strict` (make docs-build) turns warnings, such as a broken link, into errors.
+strict: false
+
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+    - toc.follow
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+nav:
+  - Home: index.md
+  - Architecture:
+      - Overview: architecture.md
+      - Decision records:
+          - adr/index.md
+          - "ADR-001 Kafka for streaming": adr/ADR-001-kafka.md
+          - "ADR-002 Ensemble of detectors": adr/ADR-002-ensemble.md
+          - "ADR-003 Simulated data": adr/ADR-003-simulated-data.md
+          - "ADR-004 Dash dashboard": adr/ADR-004-dash.md
+          - "ADR-005 In-memory feature cache": adr/ADR-005-in-memory-cache.md
+  - Models:
+      - model_cards/index.md
+      - Statistical detector: model_cards/model_card_statistical.md
+      - Isolation Forest: model_cards/model_card_isolation_forest.md
+      - LSTM autoencoder: model_cards/model_card_lstm_autoencoder.md
+      - LSTM classifier: model_cards/model_card_lstm_classifier.md
+  - API reference: api_reference.md
+  - Deployment: deployment.md
+  - Operations:
+      - SLO report: slo_report.md
+      - Alert runbooks: runbooks/alert_runbooks.md
