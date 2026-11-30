@@ -27,7 +27,7 @@ from src.dashboard.components.overview_widgets import (
 )
 from src.dashboard.data_service import DashboardDataService
 
-dash.register_page(
+dash.register_page(  # type: ignore[no-untyped-call]
     __name__, path="/", name="Overview", title="Overview · Supply Chain Anomaly Monitor", order=0
 )
 
@@ -36,7 +36,8 @@ TREND_HOURS = 24
 
 def _service() -> DashboardDataService:
     """Return the dashboard's data service (``create_dash_app`` attaches it to the app)."""
-    return flask.current_app.extensions["scad_service"]
+    service: DashboardDataService = flask.current_app.extensions["scad_service"]
+    return service
 
 
 def build_content(service: DashboardDataService) -> dict[str, Any]:
@@ -112,7 +113,7 @@ def layout() -> html.Div:
     State("ov-version", "data"),
     prevent_initial_call=True,
 )
-def refresh_overview(_n: int | None, shown_version: int | None):
+def refresh_overview(_n: int | None, shown_version: int | None) -> Any:
     """Re-render the page on each tick, unless the snapshot is the one already shown."""
     service = _service()
     if shown_version is not None and service.snapshot().version == shown_version:

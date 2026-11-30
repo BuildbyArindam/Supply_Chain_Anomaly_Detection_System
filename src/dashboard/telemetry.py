@@ -27,7 +27,7 @@ _MAX_POINTS: Final = 10_000
 
 
 def _iso(moment: Any) -> str:
-    return moment.isoformat().replace("+00:00", "Z")
+    return str(moment.isoformat()).replace("+00:00", "Z")
 
 
 def expected_range(source_type: str, signal: str, context: dict[str, Any]) -> list[float] | None:

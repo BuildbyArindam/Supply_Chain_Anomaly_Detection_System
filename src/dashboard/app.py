@@ -107,7 +107,7 @@ def create_dash_app(
         external_stylesheets=[theme],
         suppress_callback_exceptions=True,
         title=APP_TITLE,
-        update_title=None,
+        update_title=None,  # type: ignore[arg-type]  # None disables the tab-title flash
         meta_tags=[{"name": "viewport", "content": "width=device-width, initial-scale=1"}],
     )
     app.scad_service = service  # type: ignore[attr-defined]
@@ -124,7 +124,7 @@ def create_dash_app(
             html.Div(
                 id="sse-config",
                 **(
-                    {"data-sse-url": f"{public_api_url.rstrip('/')}/api/v1/stream/alerts"}
+                    {"data-sse-url": f"{public_api_url.rstrip('/')}/api/v1/stream/alerts"}  # type: ignore[arg-type]
                     if public_api_url
                     else {}
                 ),
@@ -152,7 +152,7 @@ def create_dash_app(
         Input("live-interval", "n_intervals"),
         State("metrics-store", "data"),
     )
-    def refresh_stores(_n: int | None, current: dict[str, Any] | None):
+    def refresh_stores(_n: int | None, current: dict[str, Any] | None) -> Any:
         """Copy the latest snapshot into the stores; skip the update if nothing changed."""
         snap = service.snapshot()
         if current and current.get("version") == snap.version:
@@ -163,7 +163,7 @@ def create_dash_app(
         return anomalies, metrics
 
     @app.callback(Output("status-strip", "children"), Input("metrics-store", "data"))
-    def show_status(metrics: dict[str, Any] | None):
+    def show_status(metrics: dict[str, Any] | None) -> Any:
         """Update the connection strip in the sidebar."""
         return _status_strip(metrics)
 
@@ -175,7 +175,7 @@ def create_dash_app(
         Input("sse-latest", "data"),
         prevent_initial_call=True,
     )
-    def toast_on_alert(latest: dict[str, Any] | None):
+    def toast_on_alert(latest: dict[str, Any] | None) -> Any:
         """Pop a toast for each CRITICAL or EMERGENCY alert pushed over SSE."""
         alert = (latest or {}).get("alert") or {}
         severity = str(alert.get("severity", "")).upper()
@@ -195,7 +195,7 @@ def create_dash_app(
     if start_poller:
         guard = threading.Lock()
 
-        @app.server.before_request
+        @app.server.before_request  # type: ignore[untyped-decorator]
         def _start_poller() -> None:
             if not service.running:
                 with guard:

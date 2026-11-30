@@ -232,7 +232,8 @@ class KafkaMessage(BaseModel):
 
     def to_dict(self) -> dict[str, Any]:
         """Return the JSON-compatible dict form of the message."""
-        return json.loads(self.model_dump_json())
+        data: dict[str, Any] = json.loads(self.model_dump_json())
+        return data
 
 
 class DLQErrorInfo(BaseModel):

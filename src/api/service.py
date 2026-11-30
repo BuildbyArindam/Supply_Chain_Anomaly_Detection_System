@@ -483,14 +483,42 @@ class InferenceService:
     def stop(self) -> None:
         """Persist alerts and feedback (best effort: a failed save is logged, not raised)."""
         self.recalibrator.stop()
-        for label, save in (
+        persisters: tuple[tuple[str, Callable[[], object]], ...] = (
             ("anomalies", lambda: self.anomaly_store.snapshot(self.anomaly_snapshot_path)),
             ("feedback", lambda: self.feedback_events.save(self.feedback_path)),
-        ):
+        )
+        for label, save in persisters:
             try:
                 save()
             except OSError as error:
                 _log.error("persist_failed", what=label, error=repr(error))
+
+    def housekeeping(self) -> dict[str, int]:
+        """Forget entities that stopped sending data, so a dropped-out sensor ages out.
+
+        Runs the three cleanups that nothing else triggers: idle entities in the windowed
+        aggregator, expired entities in the feature cache and silent alert episodes in the
+        deduplicator. A failing step is logged and does not stop the others. An entity that
+        comes back later simply starts again from a cold start.
+
+        Returns:
+            The number of entities removed by each step (``aggregator``, ``cache``, ``dedup``).
+        """
+        steps: tuple[tuple[str, Callable[[], int]], ...] = (
+            ("aggregator", self.aggregator.evict_idle),
+            ("cache", self.cache.purge_expired),
+            ("dedup", self.dedup.purge),
+        )
+        removed: dict[str, int] = {}
+        for name, step in steps:
+            try:
+                removed[name] = step()
+            except Exception as error:  # noqa: BLE001 - one failing cleanup must not stop the rest
+                removed[name] = 0
+                _log.warning("housekeeping_step_failed", step=name, error=repr(error))
+        if any(removed.values()):
+            _log.info("housekeeping_removed_idle_entities", **removed)
+        return removed
 
     # ------------------------------------------------------------------ #
     # Prediction

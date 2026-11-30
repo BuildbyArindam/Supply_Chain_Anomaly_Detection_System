@@ -55,7 +55,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Final, Protocol
+from typing import TYPE_CHECKING, Any, Final, Protocol, TypedDict
 
 import numpy as np
 from sklearn.metrics import f1_score
@@ -184,7 +184,8 @@ class LabeledWindows:
     @property
     def anomalous(self) -> np.ndarray:
         """Boolean mask of the anomalous windows."""
-        return self.y != NORMAL
+        mask: np.ndarray = self.y != NORMAL
+        return mask
 
     def normal(self) -> LabeledWindows:
         """Only the normal windows."""
@@ -285,6 +286,24 @@ class ChallengerReport:
             "n_test": self.n_test,
             "min_improvement": self.min_improvement,
         }
+
+
+class _RunBase(TypedDict):
+    """Identity fields shared by every :class:`RetrainingResult` of one run."""
+
+    run_id: str
+    request_id: str
+    trigger_reason: str
+    started_at: datetime
+
+
+class _RunCounts(TypedDict):
+    """Window counts reported on a :class:`RetrainingResult`."""
+
+    data_size: int
+    n_feedback_windows: int
+    n_stream_windows: int
+    n_replay_windows: int
 
 
 @dataclass(frozen=True)
@@ -939,6 +958,7 @@ class IncrementalFineTuner:
         train, val = _split(mix, self.validation_fraction, self.seed)
         tuned = copy.deepcopy(model)
         device = next(tuned.parameters()).device
+        history: Any
         if isinstance(tuned, LSTMClassifier):
             names = (
                 DEFAULT_CLASS_NAMES
@@ -1481,7 +1501,7 @@ class RetrainingOrchestrator:
     def _run(
         self, request: RetrainingRequest, run_id: str, started_at: datetime
     ) -> RetrainingResult:
-        base = {
+        base: _RunBase = {
             "run_id": run_id,
             "request_id": request.request_id,
             "trigger_reason": request.reason,
@@ -1499,7 +1519,7 @@ class RetrainingOrchestrator:
                 finished_at=_utcnow(),
                 recalibration=recalibration,
             )
-        counts = {
+        counts: _RunCounts = {
             "data_size": len(prepared.new),
             "n_feedback_windows": prepared.n_feedback,
             "n_stream_windows": prepared.n_stream,

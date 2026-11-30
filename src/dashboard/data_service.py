@@ -224,7 +224,7 @@ class HttpSource:
 
     def alert(self, event_id: str) -> dict[str, Any] | None:
         """See :meth:`DashboardSource.alert`."""
-        return self._get_or_none(f"/api/v1/anomalies/{event_id}")  # type: ignore[no-any-return]
+        return self._get_or_none(f"/api/v1/anomalies/{event_id}")
 
     def entities(self) -> list[dict[str, Any]]:
         """See :meth:`DashboardSource.entities`."""
@@ -232,7 +232,7 @@ class HttpSource:
 
     def timeseries(self, entity_id: str, lookback_seconds: float) -> dict[str, Any] | None:
         """See :meth:`DashboardSource.timeseries`."""
-        return self._get_or_none(  # type: ignore[no-any-return]
+        return self._get_or_none(
             f"/api/v1/telemetry/{entity_id}", lookback_seconds=lookback_seconds
         )
 
@@ -371,7 +371,8 @@ class InProcessSource:
 
     def feedback_timeline(self, days: int) -> dict[str, Any]:
         """See :meth:`DashboardSource.feedback_timeline`."""
-        return self.service.feedback_processor.timeline(days)
+        timeline: dict[str, Any] = self.service.feedback_processor.timeline(days)
+        return timeline
 
     def retraining(self) -> dict[str, Any]:
         """See :meth:`DashboardSource.retraining` (reuses the API router's builder)."""

@@ -128,7 +128,7 @@ def top_active_skus(
         for a in alerts
         if not a.get("false_positive_marked") and not a.get("is_resolved")
     }
-    rows = []
+    rows: list[dict[str, Any]] = []
     for entity in entities:
         if entity.get("source_type") != "inventory":
             continue
@@ -155,7 +155,7 @@ def top_active_skus(
                 "has_alert": sku in flagged,
             }
         )
-    rows.sort(key=lambda r: (-r["transactions"], -r["volume"], r["sku_id"]))
+    rows.sort(key=lambda r: (-int(r["transactions"]), -float(r["volume"]), str(r["sku_id"])))
     return rows[: max(0, n)]
 
 

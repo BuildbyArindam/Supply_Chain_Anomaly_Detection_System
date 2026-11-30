@@ -44,7 +44,7 @@ from src.dashboard.components.warehouse_widgets import (
 )
 from src.dashboard.data_service import DashboardDataService
 
-dash.register_page(
+dash.register_page(  # type: ignore[no-untyped-call]
     __name__,
     path="/warehouse",
     name="Warehouse",
@@ -58,7 +58,8 @@ DEFAULT_KIND = "temperature"
 
 def _service() -> DashboardDataService:
     """Return the dashboard's data service (``create_dash_app`` attaches it to the app)."""
-    return flask.current_app.extensions["scad_service"]
+    service: DashboardDataService = flask.current_app.extensions["scad_service"]
+    return service
 
 
 def _chart_inputs(
@@ -72,7 +73,7 @@ def _chart_inputs(
     return series, service.get_entity_alerts(entity_id, since=since, limit=MAX_ALERTS_ON_CHART)
 
 
-def _chart_state(service: DashboardDataService, entity_id: str | None):
+def _chart_state(service: DashboardDataService, entity_id: str | None) -> Any:
     """Figure, cursor and note of a freshly built chart."""
     series, alerts = _chart_inputs(service, entity_id)
     figure = timeseries_figure(series, alerts, entity_id=entity_id, now=datetime.now(UTC))
@@ -228,7 +229,7 @@ def update_selectors(
     warehouse_options: list[dict[str, str]] | None,
     zone_options: list[dict[str, str]] | None,
     sensor_options: list[dict[str, str]] | None,
-):
+) -> Any:
     """Keep the three dropdowns consistent and follow sensors that appear or disappear."""
     sel = resolve_selection(_service().get_entities("warehouse"), warehouse, zone, sensor)
 
@@ -255,7 +256,7 @@ def update_selectors(
     Input("wh-sensor", "value"),
     prevent_initial_call=True,
 )
-def rebuild_chart(entity_id: str | None):
+def rebuild_chart(entity_id: str | None) -> Any:
     """Build the full chart when another sensor is chosen."""
     return _chart_state(_service(), entity_id)
 
@@ -268,7 +269,7 @@ def rebuild_chart(entity_id: str | None):
     State("wh-cursor", "data"),
     prevent_initial_call=True,
 )
-def poll_increment(_n: int | None, entity_id: str | None, cursor: dict[str, Any] | None):
+def poll_increment(_n: int | None, entity_id: str | None, cursor: dict[str, Any] | None) -> Any:
     """Send the readings and alerts newer than the browser's cursor (nothing when none)."""
     if not entity_id:
         return no_update, no_update
@@ -300,7 +301,7 @@ clientside_callback(
     Input("wh-kind", "value"),
     prevent_initial_call=True,
 )
-def update_heatmap(_n: int | None, warehouse: str | None, kind: str | None):
+def update_heatmap(_n: int | None, warehouse: str | None, kind: str | None) -> Any:
     """Redraw the floor grid from the latest reading of every sensor."""
     entities = _service().get_entities("warehouse")
     return zone_heatmap(entities, warehouse, kind or DEFAULT_KIND)
@@ -312,7 +313,7 @@ def update_heatmap(_n: int | None, warehouse: str | None, kind: str | None):
     State("wh-sensor", "value"),
     prevent_initial_call=True,
 )
-def show_anomaly(click: dict[str, Any] | None, entity_id: str | None):
+def show_anomaly(click: dict[str, Any] | None, entity_id: str | None) -> Any:
     """Show the alert behind a clicked red marker (clicks on the line are ignored)."""
     # With the unified hover label a click reports every trace at that x, so pick the marker.
     marker = next(

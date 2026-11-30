@@ -653,8 +653,11 @@ class OnlineScaler:
             raise ValueError(f"expected (..., {self.n_features}) input, got {arr.shape}")
         with self._lock:
             mean = self.mean.copy()
-        out = (arr - mean) / self.std
-        return out if self.clip is None else np.clip(out, -self.clip, self.clip)
+        out: np.ndarray = (arr - mean) / self.std
+        if self.clip is None:
+            return out
+        clipped: np.ndarray = np.clip(out, -self.clip, self.clip)
+        return clipped
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serialisable snapshot."""

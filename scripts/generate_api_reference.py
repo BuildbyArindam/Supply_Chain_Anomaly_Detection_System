@@ -269,6 +269,7 @@ def resolve(spec: dict[str, Any], node: dict[str, Any]) -> dict[str, Any]:
 
 
 def ref_name(node: dict[str, Any]) -> str | None:
+    """Return the schema name a ``$ref`` node points at, or ``None`` without a reference."""
     ref = node.get("$ref")
     return ref.rsplit("/", 1)[-1] if ref else None
 
@@ -311,17 +312,21 @@ def constraints(schema: dict[str, Any]) -> str:
             ("maxItems", "max items"),
         ):
             if key in node:
-                out.append(f"{label} {node[key]}" if not label.endswith(" ") else f"{label}{node[key]}")
+                out.append(
+                    f"{label} {node[key]}" if not label.endswith(" ") else f"{label}{node[key]}"
+                )
     if "default" in schema:
         out.append(f"default `{json.dumps(schema['default'])}`")
     return ", ".join(dict.fromkeys(out))
 
 
 def one_line(text: str | None) -> str:
+    """Collapse ``text`` to one line and escape pipes so it fits a Markdown table cell."""
     return " ".join((text or "").split()).replace("|", "\\|")
 
 
 def schema_table(spec: dict[str, Any], schema: dict[str, Any]) -> list[str]:
+    """Render the properties of one schema as Markdown table rows."""
     props = schema.get("properties", {})
     if not props:
         return []
@@ -340,6 +345,7 @@ def schema_table(spec: dict[str, Any], schema: dict[str, Any]) -> list[str]:
 
 
 def render_operation(spec: dict[str, Any], path: str, method: str, op: dict[str, Any]) -> list[str]:
+    """Render one endpoint (summary, parameters, request body and responses) as Markdown lines."""
     lines = [f"### `{method.upper()} {path}`", ""]
     lines.append(f"**{op.get('summary', '')}**")
     lines.append("")
@@ -386,6 +392,7 @@ def render_operation(spec: dict[str, Any], path: str, method: str, op: dict[str,
 
 
 def render_schemas(spec: dict[str, Any]) -> list[str]:
+    """Render the schema reference section as Markdown lines."""
     lines = ["# Schemas", ""]
     for name, schema in sorted(spec["components"]["schemas"].items()):
         if name in {"ValidationError", "HTTPValidationError"}:
@@ -405,6 +412,7 @@ def render_schemas(spec: dict[str, Any]) -> list[str]:
 
 
 def render(spec: dict[str, Any]) -> str:
+    """Render the whole API reference document from an OpenAPI ``spec``."""
     info = spec["info"]
     lines = [NARRATIVE.rstrip("\n"), ""]
     lines += [
@@ -428,8 +436,11 @@ def render(spec: dict[str, Any]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Write ``docs/api_reference.md`` and the OpenAPI JSON; return the process exit code."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--check", action="store_true", help="fail if the committed files are stale")
+    parser.add_argument(
+        "--check", action="store_true", help="fail if the committed files are stale"
+    )
     args = parser.parse_args(argv)
 
     spec = build_spec()
@@ -451,7 +462,9 @@ def main(argv: list[str] | None = None) -> int:
     DOCS_DIR.mkdir(parents=True, exist_ok=True)
     MARKDOWN_PATH.write_text(markdown, encoding="utf-8")
     SPEC_PATH.write_text(spec_text, encoding="utf-8")
-    print(f"wrote {MARKDOWN_PATH.relative_to(PROJECT_ROOT)} and {SPEC_PATH.relative_to(PROJECT_ROOT)}")
+    print(
+        f"wrote {MARKDOWN_PATH.relative_to(PROJECT_ROOT)} and {SPEC_PATH.relative_to(PROJECT_ROOT)}"
+    )
     return 0
 
 

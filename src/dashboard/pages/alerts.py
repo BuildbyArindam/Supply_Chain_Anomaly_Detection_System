@@ -41,7 +41,7 @@ from src.dashboard.components.layout import page_header
 from src.dashboard.components.theme import MUTED_TEXT
 from src.dashboard.data_service import DashboardDataService
 
-dash.register_page(
+dash.register_page(  # type: ignore[no-untyped-call]
     __name__, path="/alerts", name="Alerts", title="Alerts · Supply Chain Anomaly Monitor", order=4
 )
 
@@ -57,7 +57,8 @@ FILTER_STATES = tuple(State(i.component_id, i.component_property) for i in FILTE
 
 def _service() -> DashboardDataService:
     """Return the dashboard's data service (``create_dash_app`` attaches it to the app)."""
-    return flask.current_app.extensions["scad_service"]
+    service: DashboardDataService = flask.current_app.extensions["scad_service"]
+    return service
 
 
 def _filtered(
@@ -263,7 +264,7 @@ def update_grid(
     _n: int | None,
     selected: list[dict[str, Any]] | None,
     previous: list[list[str]] | None,
-):
+) -> Any:
     """Filter on the server and refresh the table; skip the refresh while rows are selected."""
     by_interval = dash.ctx.triggered_id == "live-interval"
     if by_interval and selected:
@@ -285,7 +286,7 @@ def update_grid(
     Input("alerts-grid", "selectedRows"),
     prevent_initial_call=True,
 )
-def show_selection(selected: list[dict[str, Any]] | None):
+def show_selection(selected: list[dict[str, Any]] | None) -> Any:
     """Enable the bulk button and tell the user that live updates pause during a selection."""
     count = len(selected or [])
     if not count:
@@ -311,7 +312,7 @@ def show_selection(selected: list[dict[str, Any]] | None):
 )
 def bulk_false_positive(
     _clicks: int | None, selected: list[dict[str, Any]] | None, analyst: str | None
-):
+) -> Any:
     """Send a false-positive verdict for every selected alert that is not one already."""
     wanted = [r["event_id"] for r in selected or [] if r.get("status") != "False positive"]
     skipped = len(selected or []) - len(wanted)
@@ -347,7 +348,7 @@ def toggle_modal(
     _fp: int | None,
     _tp: int | None,
     current: str | None,
-):
+) -> Any:
     """Open the details of a clicked row; close on Close or after a verdict."""
     trigger = dash.ctx.triggered_id
     if trigger != "alerts-grid":
@@ -373,7 +374,9 @@ def toggle_modal(
     State("alerts-analyst", "value"),
     prevent_initial_call=True,
 )
-def modal_feedback(_fp: int | None, _tp: int | None, event_id: str | None, analyst: str | None):
+def modal_feedback(
+    _fp: int | None, _tp: int | None, event_id: str | None, analyst: str | None
+) -> Any:
     """Send a verdict for the alert shown in the modal."""
     if not event_id:
         return no_update
@@ -403,8 +406,10 @@ def export_csv(
     entity_types: list[str] | None,
     hours: float | None,
     status: str | None,
-):
+) -> Any:
     """Download every field of the alerts that match the current filters."""
     alerts = _filtered(_service(), severities, types, entity_types, hours, status)
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
-    return dcc.send_string(alerts_to_csv(alerts), f"alerts-{stamp}.csv")
+    return dcc.send_string(  # type: ignore[attr-defined, no-untyped-call]
+        alerts_to_csv(alerts), f"alerts-{stamp}.csv"
+    )

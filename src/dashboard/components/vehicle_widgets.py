@@ -274,7 +274,7 @@ def fleet_map(
                     opacity=0.55,
                     name="GPS trail",
                     legendgroup="trail",
-                    showlegend=vid == next(iter(trails)),
+                    showlegend=vid == next(iter(trails or {})),
                     hoverinfo="skip",
                 )
             )

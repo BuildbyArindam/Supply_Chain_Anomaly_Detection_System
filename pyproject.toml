@@ -32,6 +32,8 @@ ignore = [
 "tests/unit/test_isolation_forest_detector.py" = ["D", "N806"]
 # Embedded HTML / CSS templates have long lines.
 "src/models/evaluator.py" = ["E501"]
+# The generator embeds long Markdown table rows in string literals.
+"scripts/generate_api_reference.py" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -47,5 +49,5 @@ markers = [
 python_version = "3.11"
 ignore_missing_imports = true
 warn_unused_ignores = true
-check_untyped_defs = true
+strict = true
 files = ["src"]

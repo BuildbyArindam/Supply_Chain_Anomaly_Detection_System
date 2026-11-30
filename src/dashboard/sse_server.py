@@ -370,7 +370,11 @@ def install_alert_stream(
         The broker; call :meth:`AlertBroker.close` on shutdown.
     """
     broker = AlertBroker(max_connections=max_connections)
-    store.subscribe(broker.publish)
+
+    def _forward(event: AnomalyEvent) -> None:
+        broker.publish(event)
+
+    store.subscribe(_forward)
     app.state.alert_broker = broker
     app.include_router(build_stream_router())
     return broker

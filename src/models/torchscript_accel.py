@@ -169,7 +169,11 @@ def trace_autoencoder(
     clone = _copy_for_inference(model, dropout_active=mc_dropout)
     example = _example(model.n_features, model.seq_len, 4, _device_of(clone))
     with torch.no_grad():
-        traced = torch.jit.trace(_ReconstructionOnly(clone), example, check_trace=False)  # type: ignore[arg-type]
+        traced = torch.jit.trace(  # type: ignore[no-untyped-call]
+            _ReconstructionOnly(clone),  # type: ignore[arg-type]
+            example,
+            check_trace=False,
+        )
     return _freeze(traced) if freeze and not mc_dropout else traced
 
 
@@ -178,7 +182,7 @@ def trace_classifier(model: LSTMClassifier, *, freeze: bool = True) -> torch.jit
     clone = _copy_for_inference(model, dropout_active=False)
     example = _example(model.n_features, model.seq_len, 4, _device_of(clone))
     with torch.no_grad():
-        traced = torch.jit.trace(clone, example, check_trace=False)
+        traced = torch.jit.trace(clone, example, check_trace=False)  # type: ignore[no-untyped-call]
     return _freeze(traced) if freeze else traced
 
 

@@ -33,6 +33,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
+from confluent_kafka import KafkaException
 from pydantic import ValidationError
 
 from src.kafka.consumer import (
@@ -52,6 +53,9 @@ if TYPE_CHECKING:
     from src.utils.config import AppConfig
 
 _DEDUP_CAPACITY = 100_000
+#: Seconds to serve delivery callbacks when the dead-letter producer's queue is full.
+_QUEUE_FULL_WAIT_S = 1.0
+_log = get_logger(__name__)
 
 
 class StreamingFeaturePipeline:
@@ -182,8 +186,24 @@ class DeadLetterPublisher:
             original_payload=text[:10_000],
             payload_truncated=len(text) > 10_000,
         )
-        self._producer.produce(self._topic, value=dlq.to_json_bytes(), key=message.key)
-        self._producer.poll(0)
+        value = dlq.to_json_bytes()
+        try:
+            try:
+                self._producer.produce(self._topic, value=value, key=message.key)
+            except BufferError:
+                # The local producer queue is full: serve delivery callbacks to free room,
+                # then try once more before giving the message up.
+                self._producer.poll(_QUEUE_FULL_WAIT_S)
+                self._producer.produce(self._topic, value=value, key=message.key)
+            self._producer.poll(0)
+        except (BufferError, KafkaException) as error:
+            _log.error(
+                "dead_letter_publish_failed",
+                topic=self._topic,
+                original_topic=message.topic,
+                error=repr(error),
+            )
+            raise
 
     def flush(self, timeout: float = 10.0) -> None:
         """Wait for queued dead letters to be delivered."""

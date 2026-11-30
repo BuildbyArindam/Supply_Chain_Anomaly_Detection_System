@@ -31,7 +31,7 @@ from src.dashboard.components.theme import MUTED_TEXT
 from src.dashboard.data_service import DashboardDataService
 from src.dashboard.utils import figure_signature
 
-dash.register_page(
+dash.register_page(  # type: ignore[no-untyped-call]
     __name__,
     path="/inventory",
     name="Inventory",
@@ -42,17 +42,18 @@ dash.register_page(
 
 def _service() -> DashboardDataService:
     """Return the dashboard's data service (``create_dash_app`` attaches it to the app)."""
-    return flask.current_app.extensions["scad_service"]
+    service: DashboardDataService = flask.current_app.extensions["scad_service"]
+    return service
 
 
-def _gauge_figure(service: DashboardDataService):
+def _gauge_figure(service: DashboardDataService) -> Any:
     entities = service.get_entities("inventory")
     alerts = service.query_alerts(entity_types=["inventory_sku"], window_hours=1)
     rows = top_active_skus(entities, service.get_inventory_series(WINDOW_SECONDS), alerts)
     return stock_gauges(rows)
 
 
-def _waterfall(service: DashboardDataService, sku: str | None):
+def _waterfall(service: DashboardDataService, sku: str | None) -> Any:
     if not sku:
         return waterfall_figure([])
     entity = next((e for e in service.get_entities("inventory") if e["entity_id"] == sku), {})
@@ -67,7 +68,7 @@ def _waterfall(service: DashboardDataService, sku: str | None):
     )
 
 
-def _table(service: DashboardDataService):
+def _table(service: DashboardDataService) -> Any:
     alerts = service.query_alerts(entity_types=["inventory_sku"], window_hours=24)
     return anomaly_table(
         inventory_anomaly_rows(alerts, service.get_inventory_series(WINDOW_SECONDS))
@@ -199,7 +200,7 @@ def update_selectors(
     warehouse_options: list[dict[str, str]] | None,
     zone_options: list[dict[str, str]] | None,
     sku_options: list[dict[str, str]] | None,
-):
+) -> Any:
     """Keep the three dropdowns consistent and follow SKUs that appear or disappear."""
     sel = resolve_sku_selection(_service().get_entities("inventory"), warehouse, zone, sku)
 
@@ -224,7 +225,7 @@ def update_selectors(
     State("inv-gauge-sig", "data"),
     prevent_initial_call=True,
 )
-def refresh_gauges(_n: int | None, previous: str | None):
+def refresh_gauges(_n: int | None, previous: str | None) -> Any:
     """Redraw the gauges (only when they changed) and the anomaly table."""
     service = _service()
     figure = _gauge_figure(service)
@@ -240,7 +241,7 @@ def refresh_gauges(_n: int | None, previous: str | None):
     State("inv-wf-sig", "data"),
     prevent_initial_call=True,
 )
-def refresh_waterfall(_n: int | None, sku: str | None, previous: str | None):
+def refresh_waterfall(_n: int | None, sku: str | None, previous: str | None) -> Any:
     """Redraw the waterfall of the chosen SKU (only when it changed)."""
     figure = _waterfall(_service(), sku)
     signature = f"{sku}:{figure_signature(figure)}"

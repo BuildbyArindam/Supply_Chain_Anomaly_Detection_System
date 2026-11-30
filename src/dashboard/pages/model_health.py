@@ -53,7 +53,7 @@ from src.dashboard.components.overview_widgets import card_with_title
 from src.dashboard.components.theme import MUTED_TEXT
 from src.dashboard.data_service import DashboardDataService
 
-dash.register_page(
+dash.register_page(  # type: ignore[no-untyped-call]
     __name__,
     path="/model-health",
     name="Model Health",
@@ -66,7 +66,8 @@ GAUGE_IDS = ("mh-gauge-f1", "mh-gauge-precision", "mh-gauge-recall")
 
 def _service() -> DashboardDataService:
     """Return the dashboard's data service (``create_dash_app`` attaches it to the app)."""
-    return flask.current_app.extensions["scad_service"]
+    service: DashboardDataService = flask.current_app.extensions["scad_service"]
+    return service
 
 
 def build_content(service: DashboardDataService) -> dict[str, Any]:
@@ -330,7 +331,7 @@ def layout() -> html.Div:
     State("mh-version", "data"),
     prevent_initial_call=True,
 )
-def refresh_model_health(_n: int | None, shown_version: int | None):
+def refresh_model_health(_n: int | None, shown_version: int | None) -> Any:
     """Re-render the page on each tick, unless the snapshot is the one already shown."""
     service = _service()
     if shown_version is not None and service.snapshot().version == shown_version:
@@ -378,7 +379,7 @@ CONFIRM_TEXT = {
     Input("mh-reject", "n_clicks"),
     prevent_initial_call=True,
 )
-def ask_confirmation(_promote: int | None, _reject: int | None):
+def ask_confirmation(_promote: int | None, _reject: int | None) -> Any:
     """Open the confirmation dialog for the button that was pressed."""
     action = {"mh-promote": "promote", "mh-reject": "reject"}.get(str(dash.ctx.triggered_id))
     if action is None:
@@ -396,7 +397,7 @@ def ask_confirmation(_promote: int | None, _reject: int | None):
     ],
     prevent_initial_call=True,
 )
-def review_challenger(_submitted: int | None, action: str | None):
+def review_challenger(_submitted: int | None, action: str | None) -> Any:
     """Send the confirmed decision to the API and report the outcome."""
     if action not in ("promote", "reject"):
         return no_update

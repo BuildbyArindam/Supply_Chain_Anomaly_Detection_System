@@ -108,7 +108,7 @@ class RateLimitMiddleware:
         if self.trust_forwarded_for:
             for name, value in scope.get("headers", []):
                 if name == b"x-forwarded-for":
-                    first = value.decode("latin-1").split(",")[0].strip()
+                    first: str = value.decode("latin-1").split(",")[0].strip()
                     if first:
                         return first
         client = scope.get("client")

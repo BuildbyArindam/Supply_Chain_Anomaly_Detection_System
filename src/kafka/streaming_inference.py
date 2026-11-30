@@ -848,10 +848,20 @@ class StreamingInferenceEngine:
             self._metrics.alert_publish_failures.inc()
 
     async def _monitor(self) -> None:
-        """Check the latency SLO on a timer."""
+        """Check the latency SLO on a timer and age out entities that stopped sending data."""
+        housekeeping_s = float(self._service.cfg.inference.housekeeping_interval_s)
+        last_housekeeping = time.monotonic()
         while True:
             await asyncio.sleep(self._monitor_interval_s)
             self.latency.check_slo()
+            if housekeeping_s > 0 and time.monotonic() - last_housekeeping >= housekeeping_s:
+                last_housekeeping = time.monotonic()
+                try:
+                    await asyncio.to_thread(self._service.housekeeping)
+                except (
+                    Exception
+                ) as error:  # noqa: BLE001 - housekeeping must never stop the monitor
+                    _log.warning("housekeeping_failed", error=repr(error))
 
     # ------------------------------------------------------------------ #
     # Introspection

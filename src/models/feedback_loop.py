@@ -1406,16 +1406,17 @@ class FeedbackProcessor:
                 tally = per_entity.setdefault(event.entity_id, [0, 0])
                 tally[0] += 1
                 tally[1] += int(event.is_false_positive)
+        entity_rows: list[dict[str, Any]] = [
+            {
+                "entity_id": name,
+                "total": total,
+                "false_positive": fp,
+                "false_positive_rate": fp / total,
+            }
+            for name, (total, fp) in per_entity.items()
+        ]
         entities = sorted(
-            (
-                {
-                    "entity_id": name,
-                    "total": total,
-                    "false_positive": fp,
-                    "false_positive_rate": fp / total,
-                }
-                for name, (total, fp) in per_entity.items()
-            ),
+            entity_rows,
             key=lambda row: (-row["false_positive_rate"], -row["false_positive"], row["entity_id"]),
         )
         return {

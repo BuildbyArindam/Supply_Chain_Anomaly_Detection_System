@@ -196,6 +196,7 @@ inference:
   snapshot_interval_s: 300
   batch_scoring_min_events: 8 # score drained events in one batched model call when >= this many wait
   torchscript: false # LSTM members via TorchScript traces; see docs/slo_report.md before enabling
+  housekeeping_interval_s: 60 # forget sensors that went silent (aggregator, cache, dedup); 0 = off
 
 # -----------------------------------------------------------------------------
 # Feedback loop and retraining

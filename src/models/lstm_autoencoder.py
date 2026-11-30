@@ -850,7 +850,7 @@ class LSTMAutoencoderTrainer:
                 raise FloatingPointError(
                     "loss is not finite; lower the learning rate or check the inputs"
                 )
-            loss.backward()
+            loss.backward()  # type: ignore[no-untyped-call]
             norm = torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.grad_clip_norm)
             optimizer.step()
             size = len(batch)

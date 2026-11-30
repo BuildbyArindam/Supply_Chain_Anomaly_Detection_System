@@ -421,6 +421,9 @@ class InferenceConfig(_Section):
     #: Run the LSTM members through TorchScript traces (``src/models/torchscript_accel.py``).
     #: Enabled only because ``scripts/benchmark_inference.py`` measured a speed-up above 20%.
     torchscript: bool = False
+    #: Seconds between housekeeping passes that forget entities which stopped sending data (the
+    #: windowed aggregator, the feature cache and the alert deduplicator). ``0`` turns it off.
+    housekeeping_interval_s: float = Field(default=60.0, ge=0)
 
 
 class FeedbackConfig(_Section):

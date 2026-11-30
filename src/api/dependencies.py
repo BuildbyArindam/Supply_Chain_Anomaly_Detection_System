@@ -16,7 +16,7 @@ ADMIN_KEY_ENV = "API_ADMIN_KEY"
 
 def get_service(request: Request) -> InferenceService:
     """Return the :class:`InferenceService` created by the app lifespan."""
-    service = getattr(request.app.state, "service", None)
+    service: InferenceService | None = getattr(request.app.state, "service", None)
     if service is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "service not initialised")
     return service
@@ -24,7 +24,8 @@ def get_service(request: Request) -> InferenceService:
 
 def get_config(request: Request) -> AppConfig:
     """Return the application config the app was created with."""
-    return request.app.state.config
+    config: AppConfig = request.app.state.config
+    return config
 
 
 def require_admin(x_api_key: Annotated[str | None, Header()] = None) -> None:

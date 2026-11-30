@@ -757,7 +757,10 @@ class AnomalyDetectionEvaluator:
         fp = (len(negatives) - np.searchsorted(negatives, thresholds, side="left")).astype(float)
 
         def safe(num: np.ndarray, den: np.ndarray) -> np.ndarray:
-            return np.divide(num, den, out=np.zeros_like(num, dtype=np.float64), where=den > 0)
+            ratio: np.ndarray = np.divide(
+                num, den, out=np.zeros_like(num, dtype=np.float64), where=den > 0
+            )
+            return ratio
 
         def f1_of(pr: np.ndarray, rc: np.ndarray) -> np.ndarray:
             return safe(2 * pr * rc, pr + rc)

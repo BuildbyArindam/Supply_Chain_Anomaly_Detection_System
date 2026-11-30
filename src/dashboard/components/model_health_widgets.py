@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from typing import Any, Final
+from typing import Any, Final, TypeGuard
 
 import dash_bootstrap_components as dbc
 import plotly.graph_objects as go
@@ -70,7 +70,7 @@ MIN_BAR_SHARE: Final = 0.012
 FLAT_DELTA: Final = 0.0005
 
 
-def _is_number(value: Any) -> bool:
+def _is_number(value: Any) -> TypeGuard[float]:
     return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
 
 
@@ -371,11 +371,13 @@ def retraining_timeline(runs: Sequence[Mapping[str, Any]]) -> go.Figure:
     so they are not read as either verdict. Runs last seconds on an axis of hours or days, so a
     bar is drawn at least ``MIN_BAR_SHARE`` of the axis wide; the hover shows the true duration.
     """
-    shown = [r for r in runs if parse_timestamp(r.get("started_at")) is not None][-MAX_RUNS_SHOWN:]
-    if not shown:
+    dated = [(r, parse_timestamp(r.get("started_at"))) for r in runs]
+    located = [(r, s) for r, s in dated if s is not None][-MAX_RUNS_SHOWN:]
+    if not located:
         return empty_figure("No retraining runs yet", height=300)
-    starts = [parse_timestamp(r["started_at"]) for r in shown]
-    ends = [parse_timestamp(r.get("finished_at")) or s for r, s in zip(shown, starts, strict=True)]
+    shown = [r for r, _ in located]
+    starts = [s for _, s in located]
+    ends = [parse_timestamp(r.get("finished_at")) or s for r, s in located]
     span_ms = max((max(ends) - min(starts)).total_seconds() * 1000.0, 1.0)
     floor = span_ms * MIN_BAR_SHARE
     fig = go.Figure()
@@ -562,7 +564,7 @@ def comparison_rows(challenger: Mapping[str, Any]) -> list[dict[str, Any]]:
     champion = _metric_values(challenger.get("champion"))
     contender = _metric_values(challenger.get("challenger"))
     shared = [k for k in champion if k in contender]
-    order = [k for k in ("f1", "precision", "recall") if k in shared]
+    order: list[str] = [k for k in ("f1", "precision", "recall") if k in shared]
     order += sorted(k for k in shared if k not in order)
     rows = []
     for name in order:

@@ -31,7 +31,7 @@ from src.dashboard.components.vehicle_widgets import (
 from src.dashboard.data_service import DashboardDataService
 from src.dashboard.utils import figure_signature
 
-dash.register_page(
+dash.register_page(  # type: ignore[no-untyped-call]
     __name__,
     path="/vehicles",
     name="Vehicles",
@@ -42,7 +42,8 @@ dash.register_page(
 
 def _service() -> DashboardDataService:
     """Return the dashboard's data service (``create_dash_app`` attaches it to the app)."""
-    return flask.current_app.extensions["scad_service"]
+    service: DashboardDataService = flask.current_app.extensions["scad_service"]
+    return service
 
 
 def _state(service: DashboardDataService) -> dict[str, Any]:
@@ -192,7 +193,7 @@ def update_focus(
     click: dict[str, Any] | None,
     focus: str | None,
     current_options: list[dict[str, str]] | None,
-):
+) -> Any:
     """Keep the vehicle list current and move the focus to a clicked marker."""
     fleet = build_fleet(_service().get_entities("vehicle"), [], _service().snapshot().reference_now)
     options = _focus_options(fleet)
@@ -219,7 +220,7 @@ def update_focus(
     State("veh-map-sig", "data"),
     prevent_initial_call=True,
 )
-def refresh_page(_n: int | None, focus: str | None, previous_sig: str | None):
+def refresh_page(_n: int | None, focus: str | None, previous_sig: str | None) -> Any:
     """Redraw the map, the detail panel and the fleet table from the latest snapshot."""
     service = _service()
     state = _state(service)

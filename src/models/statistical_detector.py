@@ -45,6 +45,7 @@ from typing import Any, NamedTuple
 
 import numpy as np
 
+logger: Any
 try:  # project logger (Day 1); fall back to stdlib so the module is importable alone
     from src.utils.logger import get_logger
 
@@ -239,7 +240,7 @@ def onlinescaler_factory(**scaler_kwargs: Any) -> Callable[[], Any]:
     The keyword arguments are forwarded to ``OnlineScaler``. Imported lazily so
     this module has no hard dependency on the Day 6 code.
     """
-    from src.models.feature_engineering import OnlineScaler  # type: ignore
+    from src.models.feature_engineering import OnlineScaler
 
     def _factory() -> _OnlineScalerAdapter:
         return _OnlineScalerAdapter(OnlineScaler(**scaler_kwargs))

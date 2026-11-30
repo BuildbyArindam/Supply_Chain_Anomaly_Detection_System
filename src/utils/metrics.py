@@ -302,7 +302,7 @@ class ObservabilityMetrics:
             registry=reg,
         )
         self._active_alerts = _ActiveAlertsCollector()
-        reg.register(self._active_alerts)  # type: ignore[arg-type]
+        reg.register(self._active_alerts)
 
     def bind_active_alerts(self, provider: Callable[[], dict[str, int]]) -> None:
         """Count open alerts by severity name with ``provider`` on every scrape."""

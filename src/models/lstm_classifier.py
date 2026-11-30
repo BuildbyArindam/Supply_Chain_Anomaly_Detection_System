@@ -343,7 +343,8 @@ def balanced_class_weights(y: np.ndarray, n_classes: int) -> np.ndarray:
         raise ValueError(
             f"classes without training samples: {np.flatnonzero(counts == 0).tolist()}"
         )
-    return counts.sum() / (n_classes * counts)
+    weights: np.ndarray = counts.sum() / (n_classes * counts)
+    return weights
 
 
 class Oversampled(NamedTuple):
@@ -390,7 +391,7 @@ def smote_oversample(
     if not 0.0 <= ratio <= 1.0 or k_neighbors < 1:
         raise ValueError("ratio must be in [0, 1] and k_neighbors at least 1")
     classes, counts = np.unique(labels, return_counts=True)
-    target = int(round(ratio * counts.max())) if len(counts) else 0
+    target = int(round(ratio * np.max(counts))) if len(counts) else 0
     rng = np.random.default_rng(seed)
     parts_x, parts_y = [data], [labels]
     n_synthetic = 0
@@ -804,7 +805,7 @@ class DatasetBuilder:
             "n_windows": len(windows),
             "n_collective_dropped": n_collective,
             "n_straddling_dropped": n_straddling,
-            "n_groups": int(groups.max()) + 1,
+            "n_groups": int(np.max(groups)) + 1,
             "row_step_seconds": step,
             "block_seconds": block,
             "n_synthetic": len(train) - n_real,
@@ -835,7 +836,7 @@ def _row_step_seconds(dataset: LabeledFeatureSet) -> float:
         return 1.0
     entities = dataset.entity_ids.astype(str)
     names, counts = np.unique(entities, return_counts=True)
-    ts = np.sort(dataset.timestamps[entities == names[counts.argmax()]])
+    ts = np.sort(dataset.timestamps[entities == names[np.argmax(counts)]])
     diffs = np.diff(ts)
     diffs = diffs[diffs > 0]
     return float(np.median(diffs)) if diffs.size else 1.0
@@ -1186,7 +1187,7 @@ class TemperatureScaler:
         labels = np.asarray(val_labels, dtype=np.int64)
         if logits.ndim != 2 or labels.shape != (len(logits),) or len(logits) == 0:
             raise ValueError("val_logits must be (n, n_classes) and val_labels (n,), n > 0")
-        if labels.min() < 0 or labels.max() >= logits.shape[1]:
+        if np.min(labels) < 0 or np.max(labels) >= logits.shape[1]:
             raise ValueError("val_labels contain values outside the class range")
         result = minimize_scalar(
             lambda log_t: self._nll(logits, labels, math.exp(log_t)),
