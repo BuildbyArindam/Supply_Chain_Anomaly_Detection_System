@@ -1,0 +1,66 @@
+# Render Blueprint for the public live demo: New + -> Blueprint -> pick this repository.
+#
+# Two web services, no Kafka. The API runs with DEMO_MODE=true, which feeds the simulator through
+# the same scoring path in-process and scores one hour of history at start-up (about 25 s on a
+# 2-CPU machine), so the dashboard has data on first load. Full details: docs/deployment.md.
+#
+# Values the blueprint cannot know before the services exist (hence `sync: false`: Render asks
+# for them on first deploy, and you fill them in once both URLs are known):
+#   scad-api       API_CORS_ORIGINS  the dashboard's public URL, e.g. https://scad-dashboard.onrender.com
+#   scad-dashboard API_URL, PUBLIC_API_URL   the API's public URL, e.g. https://scad-api.onrender.com
+#   both services  API_ADMIN_KEY     the SAME random secret (`openssl rand -hex 24`). Without it the
+#                                    admin endpoints (model reload, retraining review) are open to
+#                                    anyone who finds the public API URL.
+#
+# Sizing: the API process measured about 770 MB resident locally (PyTorch is imported even when
+# only the statistical detector scores), so it is declared on the `starter` plan. Render's docs do
+# not state the free plan's memory, so a free instance may be restarted for running out of it;
+# change `plan` to `free` to try it. Free services also spin down after 15 minutes without
+# traffic, and a cold start re-seeds the hour of history.
+services:
+  - type: web
+    name: scad-api
+    runtime: docker
+    dockerfilePath: ./docker/Dockerfile.api
+    dockerContext: .
+    # The image's default command runs the Kafka pipeline; the demo serves the API only.
+    dockerCommand: python -m src.main api
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: DEMO_MODE
+        value: "true"
+      - key: DEMO_PREPOPULATE_SECONDS
+        value: "3600"
+      - key: API_HOST
+        value: 0.0.0.0
+      - key: API_PORT
+        value: "10000" # Render's default port
+      - key: APP_ENV
+        value: prod
+      - key: LOG_FORMAT
+        value: json
+      - key: API_CORS_ORIGINS
+        sync: false
+      - key: API_ADMIN_KEY
+        sync: false
+
+  - type: web
+    name: scad-dashboard
+    runtime: docker
+    dockerfilePath: ./docker/Dockerfile.dashboard
+    dockerContext: .
+    plan: starter
+    envVars:
+      - key: DASHBOARD_HOST
+        value: 0.0.0.0
+      - key: DASHBOARD_PORT
+        value: "10000"
+      - key: APP_ENV
+        value: prod
+      - key: API_URL # server-side calls to the API
+        sync: false
+      - key: PUBLIC_API_URL # the browser's alert stream
+        sync: false
+      - key: API_ADMIN_KEY # same value as the API's
+        sync: false

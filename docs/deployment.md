@@ -150,6 +150,50 @@ The compose file is a single-host stack. If you run it for more than a demo:
 - Alert runbooks for the three Prometheus alerts are in [`runbooks/alert_runbooks.md`](runbooks/alert_runbooks.md).
 - On shutdown the API is given 45 seconds to persist alerts and feedback and flush Kafka.
 
+## Live demo (Render)
+
+A public demo cannot use the Kafka stack: free tiers do not include a broker, and Upstash, the free option
+this project first planned for, deprecated its Kafka product in September 2024 and no longer accepts new
+users. Instead the API has a **demo mode**: `DEMO_MODE=true` starts the simulator in a background thread
+inside the API process. It scores `DEMO_PREPOPULATE_SECONDS` (default 3600, one hour) of simulated history
+at start-up, then keeps going in real time. Events take the same `InferenceService.evaluate` path as the
+streaming engine, so alerts, telemetry, feedback and model health behave as in the full stack. `/health`
+gains a `demo` check (`seeding`, `running`, `stopped` or `failed`). On a 2-CPU machine seeding takes about
+20 seconds.
+
+[`render.yaml`](https://github.com/BuildbyArindam/Supply_Chain_Anomaly_Detection_System/blob/main/render.yaml)
+defines both services. To deploy:
+
+1. In Render choose **New +, Blueprint** and select the repository. Render builds both Docker images.
+2. When asked for the values marked `sync: false`, enter a placeholder (they need the other service's
+   URL, which does not exist yet), then wait for the first deploy.
+3. Set the real values on each service and redeploy:
+
+   | Service | Variable | Value |
+   |---|---|---|
+   | `scad-api` | `API_CORS_ORIGINS` | the dashboard's public URL (comma-separate more than one) |
+   | `scad-api` and `scad-dashboard` | `API_ADMIN_KEY` | the same random secret, for example `openssl rand -hex 24` |
+   | `scad-dashboard` | `API_URL` and `PUBLIC_API_URL` | the API's public URL |
+
+   `API_CORS_ORIGINS` is required: the browser opens the live-alert stream (SSE) straight to the API, so
+   without it the dashboard shows "Live alerts: reconnecting". `API_ADMIN_KEY` protects the model-reload and
+   retraining-review endpoints, which are open when it is unset.
+4. Open the dashboard URL and check that the sidebar reads "Live alerts: connected" and the Alerts page lists
+   alerts. Submitting a false-positive verdict there exercises the feedback path.
+
+Things to know before relying on it:
+
+- **Memory.** The API process measured about 770 MB resident when run locally, because PyTorch is imported
+  even when only the statistical detector scores. Render's documentation does not state the free plan's
+  memory, so the blueprint declares the `starter` plan; try `free` only if you accept that the instance may
+  be restarted for running out of memory.
+- **Spin-down.** Free services sleep after 15 minutes without traffic. The API then starts cold and
+  re-seeds its hour of history, so the first visit after a sleep takes about a minute.
+- **No trained models.** The demo serves the statistical fallback (see the note in the README quick start),
+  so `/health` reports `degraded` and the Model Health charts are empty. Both are expected.
+- **State is not persistent.** Alerts and feedback live in memory or on the instance's disk and are lost
+  on each restart.
+
 ## AWS: ECS, MSK and S3
 
 !!! warning "A design, not a tested deployment"
@@ -303,6 +347,9 @@ counts as unset. The override list is an explicit allow-list (`ENV_OVERRIDES` in
 | `SIMULATION_SEED` | `simulation.seed` | `42` | Seed for reproducible streams |
 | `API_HOST` | `api.host` | `127.0.0.1` | Bind address. Use `0.0.0.0` in containers |
 | `API_PORT` | `api.port` | `8000` | API port |
+| `API_CORS_ORIGINS` | `api.cors_origins` | `http://localhost:8050` | Comma-separated browser origins allowed to call the API (the dashboard's public URL when it is hosted separately) |
+| `DEMO_MODE` | none | off | `true` runs the simulator inside the API process instead of Kafka ([live demo](#live-demo-render)); an unrecognised value stops start-up |
+| `DEMO_PREPOPULATE_SECONDS` | none | `3600` | Simulated history scored at demo start-up; `0` skips it |
 | `DASHBOARD_HOST` | `dashboard.host` | `127.0.0.1` | Dashboard bind address |
 | `DASHBOARD_PORT` | `dashboard.port` | `8050` | Dashboard port |
 | `API_URL` | `dashboard.api_url` | `http://localhost:8000` | How the dashboard *server* reaches the API |
@@ -322,7 +369,7 @@ Variables read outside the config loader:
 | `ALERT_LOG` | `alert-webhook` | `/var/log/scad-alerts/alerts.jsonl` | Where the dev webhook receiver writes notifications |
 
 Settings that matter in production but are **not** overridable by environment variable (edit
-`configs/config.yaml`): `api.cors_origins`, the rate limits (`api.predict_rate_limit_per_min`,
+`configs/config.yaml`): the rate limits (`api.predict_rate_limit_per_min`,
 `api.batch_predict_rate_limit_per_min`), `api.batch_max_size`, the severity thresholds and business
 impact weights under `alerts`, the feedback and retraining parameters, and the SLO targets under
 `observability.slo`.

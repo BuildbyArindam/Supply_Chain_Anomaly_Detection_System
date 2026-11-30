@@ -57,6 +57,15 @@ def test_env_overrides_apply_with_type_coercion():
     assert cfg.simulation.speed_multiplier == 10.0
 
 
+def test_cors_origins_env_override_is_a_comma_separated_list():
+    cfg = _load(environ={"API_CORS_ORIGINS": "https://a.example.com, https://b.example.com ,"})
+    assert cfg.api.cors_origins == ["https://a.example.com", "https://b.example.com"]
+
+
+def test_cors_origins_default_survives_an_empty_override():
+    assert _load(environ={"API_CORS_ORIGINS": " "}).api.cors_origins == ["http://localhost:8050"]
+
+
 def test_storage_path_env_overrides():
     cfg = _load(
         environ={

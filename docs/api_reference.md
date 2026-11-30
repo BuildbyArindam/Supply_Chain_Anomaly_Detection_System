@@ -200,7 +200,7 @@ back, `is_anomaly` is the verdict, `severity` and `score` carry the weighted sco
 
 # Endpoints
 
-_Generated from the OpenAPI schema of **Supply Chain Anomaly Detection API**, version `0.1.0`._
+_Generated from the OpenAPI schema of **Supply Chain Anomaly Detection API**, version `1.0.0`._
 
 ## Detection
 
