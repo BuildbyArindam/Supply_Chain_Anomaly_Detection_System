@@ -6,6 +6,10 @@ edit_uri: edit/main/docs/
 docs_dir: docs
 site_dir: site
 
+# Drafts that are not part of the published site.
+exclude_docs: |
+  linkedin_post_draft.md
+
 # `mkdocs build --strict` (make docs-build) turns warnings, such as a broken link, into errors.
 strict: false
 
@@ -86,3 +90,8 @@ nav:
   - Operations:
       - SLO report: slo_report.md
       - Alert runbooks: runbooks/alert_runbooks.md
+  - Project:
+      - One-page summary: one_pager.md
+      - Case study: portfolio_case_study.md
+      - Demo script: demo_script.md
+      - Final validation report: final_validation_report.md

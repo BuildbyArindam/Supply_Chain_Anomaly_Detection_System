@@ -21,6 +21,7 @@ config, a registry or a ready-made :class:`~src.api.service.InferenceService`.
 
 from __future__ import annotations
 
+import os
 import threading
 import time
 from collections.abc import AsyncIterator, Callable
@@ -34,6 +35,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from prometheus_client import REGISTRY, CollectorRegistry, make_asgi_app
 
+from src.api.demo import DemoFeeder, DemoSettings
 from src.api.middleware.rate_limiter import RateLimitMiddleware
 from src.api.middleware.request_context import ApiMetrics, MetricsMiddleware, RequestIDMiddleware
 from src.api.routers import detection, feedback, models, telemetry
@@ -44,7 +46,7 @@ from src.models.model_registry import ModelRegistry
 from src.utils.config import AppConfig, get_config
 from src.utils.logger import configure_logging, get_logger
 
-API_VERSION = "0.1.0"
+API_VERSION = "1.0.0"
 _log = get_logger(__name__)
 
 _DESCRIPTION = """
@@ -97,15 +99,22 @@ def create_app(
     svc = service or InferenceService(cfg, registry)
     if model_health_publisher is not None:
         svc.model_health_publisher = model_health_publisher
+    # DEMO_MODE=true feeds the service from an in-process simulator instead of Kafka (Day 29).
+    demo_settings = DemoSettings.from_env(os.environ)
+    demo = DemoFeeder(svc, cfg, demo_settings) if demo_settings.enabled else None
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if not svc.models.is_loaded:
             svc.start()
-        _log.info("api_started", version=API_VERSION)
+        if demo is not None:
+            demo.start()
+        _log.info("api_started", version=API_VERSION, demo_mode=demo is not None)
         try:
             yield
         finally:
+            if demo is not None:
+                demo.stop()
             app.state.alert_broker.close()  # end the SSE streams so shutdown is not held up
             svc.stop()  # persists alerts and feedback
             _log.info("api_stopped")
@@ -121,6 +130,7 @@ def create_app(
     app.state.service = svc
     app.state.api_metrics = api_metrics
     app.state.kafka_check = kafka_check
+    app.state.demo = demo
 
     # add_middleware wraps: the last one added is the outermost.
     app.add_middleware(GZipMiddleware, minimum_size=1024)
@@ -180,6 +190,11 @@ def create_app(
             checks["kafka"] = "ok" if ok else "unreachable"
             if not ok:
                 reasons.append("kafka unreachable")
+        demo_: DemoFeeder | None = request.app.state.demo
+        if demo_ is not None:
+            checks["demo"] = demo_.state  # seeding | running | stopped | failed
+            if demo_.state == "failed":
+                reasons.append("demo feeder failed")
         return HealthResponse(
             status="degraded" if reasons else "ok",
             uptime_s=round(time.monotonic() - service_.started_at, 3),

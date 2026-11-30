@@ -7,6 +7,7 @@
 [![PyTorch](https://img.shields.io/badge/PyTorch-LSTM-EE4C2C?logo=pytorch&logoColor=white)](docs/model_cards/index.md)
 [![Apache Kafka](https://img.shields.io/badge/Apache%20Kafka-KRaft-231F20?logo=apachekafka&logoColor=white)](docs/architecture.md)
 [![Docker](https://img.shields.io/badge/docker-compose-2496ED?logo=docker&logoColor=white)](DOCKER.md)
+[![Docs](https://img.shields.io/badge/docs-MkDocs-526CFE?logo=materialformkdocs&logoColor=white)](https://buildbyarindam.github.io/Supply_Chain_Anomaly_Detection_System/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 Streams warehouse sensor, vehicle GPS and inventory events through Kafka and scores every event with an
@@ -103,27 +104,40 @@ The stack is now generating events at 10x speed, so alerts appear within minutes
 > the dashboard working. To run the full ensemble, run notebooks `03`, `04` and `06`, copy
 > `model_registry/` into the Docker volume and reload; the steps are in [DOCKER.md](DOCKER.md).
 
+### Try it without Kafka
+
+No Docker? `DEMO_MODE=true` runs the simulator inside the API process and scores one hour of simulated
+history at start-up, so the dashboard has alerts on first load. It uses the same scoring path as the
+Kafka stack and is what the [Render blueprint](render.yaml) deploys.
+
+```bash
+pip install -r requirements.txt
+DEMO_MODE=true python -m src.main api &                                  # API on :8000, about 25 s to seed
+API_URL=http://localhost:8000 PUBLIC_API_URL=http://localhost:8000 python -m src.main dashboard
+```
+
+Open http://localhost:8050. To host it, see [Deploying the live demo](docs/deployment.md#live-demo-render).
+
 Stop everything with `make docker-down`. Local development without Docker for the application (Kafka still
 needs it) is described in the [deployment guide](docs/deployment.md#local-development).
 
 ## Screenshots
 
-Add these to `docs/images/` and uncomment the lines. Capture them with the dev stack running for a few
-minutes so there are real alerts on screen.
+Captured from the Kafka-free demo (`DEMO_MODE=true`) after it had scored one simulated hour, so the
+alerts are real output of the scoring path. That demo has no trained models, which is why the status
+strip reads **Degraded** and the volume of critical alerts is higher than the trained ensemble produces
+(see the note under [Quick start](#quick-start)).
 
-| Page | Suggested file | What to show |
-|---|---|---|
-| Overview | `docs/images/overview.png` | KPI cards, severity donut, 24-hour trend, live alert feed |
-| Warehouse | `docs/images/warehouse.png` | A sensor's time series with the acceptable-range lines and red anomaly markers, plus the zone heatmap |
-| Alerts | `docs/images/alerts.png` | The filtered alerts grid with the detail modal open |
-| Model health | `docs/images/model-health.png` | Gauges, false-positive trend and the retraining timeline |
+![Overview: KPI cards, live alert feed and severity donut](docs/images/overview.png)
+*Overview: active-alert and critical counts, the live alert feed (the green "Live alerts: connected" is the SSE stream) and alerts by severity.*
 
-<!--
-![Overview](docs/images/overview.png)
-![Warehouse](docs/images/warehouse.png)
-![Alerts](docs/images/alerts.png)
-![Model health](docs/images/model-health.png)
--->
+![Warehouse: humidity series with acceptable-range lines, an anomaly marker and the zone heatmap](docs/images/warehouse.png)
+*Warehouse: one sensor's live series with its acceptable range, a flagged anomaly (red marker) and the current-temperature zone heatmap.*
+
+![Alerts: filterable grid with severity, type and feedback controls](docs/images/alerts.png)
+*Alerts: the filterable grid, with per-alert details and the false-positive feedback that drives threshold tuning.*
+
+Regenerate them with `python scripts/capture_screenshots.py` against a running dashboard.
 
 ## Results
 

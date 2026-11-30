@@ -54,6 +54,7 @@ ENV_OVERRIDES: dict[str, tuple[str, ...]] = {
     "SIMULATION_SEED": ("simulation", "seed"),
     "API_HOST": ("api", "host"),
     "API_PORT": ("api", "port"),
+    "API_CORS_ORIGINS": ("api", "cors_origins"),  # comma-separated list
     "DASHBOARD_HOST": ("dashboard", "host"),
     "DASHBOARD_PORT": ("dashboard", "port"),
     "API_URL": ("dashboard", "api_url"),
@@ -474,6 +475,14 @@ class ApiConfig(_Section):
     batch_predict_rate_limit_per_min: int = Field(default=10, ge=1)
     batch_max_size: int = Field(default=100, ge=1)
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:8050"])
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, value: object) -> object:
+        """Accept a comma-separated string, as ``API_CORS_ORIGINS`` supplies one."""
+        if isinstance(value, str):
+            return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
 
 
 class DashboardConfig(_Section):
