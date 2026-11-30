@@ -3,7 +3,7 @@
   "info": {
     "title": "Supply Chain Anomaly Detection API",
     "description": "\nReal-time anomaly detection for supply-chain streams (warehouse sensors, vehicle GPS,\ninventory). Events are scored by an ensemble of a statistical detector, an Isolation Forest and\ntwo LSTM models; the service falls back to the statistical detector when no trained model is\navailable. Alerts are enriched with a severity level and business-impact weighted score.\n\n**Rate limits** (per client IP): `/predict` 100 requests/min, `/batch-predict` 10 requests/min.\nExceeding them returns `429` with a `Retry-After` header.\n",
-    "version": "0.1.0"
+    "version": "1.0.0"
   },
   "paths": {
     "/api/v1/predict": {
