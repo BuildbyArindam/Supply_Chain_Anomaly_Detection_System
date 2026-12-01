@@ -95,3 +95,13 @@ nav:
       - Case study: portfolio_case_study.md
       - Demo script: demo_script.md
       - Final validation report: final_validation_report.md
+  - Project Retrospective:
+      - Retrospective: retrospective.md
+      # - Blog Post Draft: blog_post_draft.md
+      - Benchmark Comparison: benchmark_comparison.md
+      - Roadmap v2: roadmap_v2.md
+      # - Skill Assessment: skill_assessment.md
+
+not_in_nav: |
+  skill_assessment.md
+  blog_post_draft.md
