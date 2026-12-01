@@ -29,8 +29,6 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 LOCUSTFILE = ROOT / "tests" / "load" / "locustfile.py"
-MIN_THROUGHPUT_RPS = 500  # matches docs/slo_report.md; 800 was an aspirational target
-# stretch target = 800
 
 def free_port() -> int:
     with socket.socket() as sock:
