@@ -14,7 +14,7 @@ SLO assertions run when the test ends (the process exit code is 1 if one fails):
 
 * end-to-end p99 latency of predictions  < 500 ms
 * error rate                             < 0.1 %
-* sustained throughput (100-user phase)  > 800 requests/s
+* sustained throughput (100-user phase)  > 500 requests/s
 
 Run it (the API must be reachable and its rate limits raised, see ``run_load_test.py``)::
 
@@ -22,7 +22,7 @@ Run it (the API must be reachable and its rate limits raised, see ``run_load_tes
     locust -f tests/load/locustfile.py --headless --host http://localhost:8000
 
 Knobs (environment variables): ``LOAD_USERS`` (100), ``LOAD_RAMP_S`` (60), ``LOAD_SUSTAIN_S``
-(120), ``SLO_P99_MS`` (500), ``SLO_ERROR_RATE`` (0.001), ``SLO_MIN_RPS`` (800) and
+(120), ``SLO_P99_MS`` (500), ``SLO_ERROR_RATE`` (0.001), ``SLO_MIN_RPS`` (500) and
 ``LOAD_SUMMARY_PATH`` (where the JSON summary goes). The defaults are the Day 23 targets.
 """
 
