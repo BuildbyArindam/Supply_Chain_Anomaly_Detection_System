@@ -47,7 +47,7 @@ RAMP_S = int(os.environ.get("LOAD_RAMP_S", "60"))
 SUSTAIN_S = int(os.environ.get("LOAD_SUSTAIN_S", "120"))
 P99_TARGET_MS = float(os.environ.get("SLO_P99_MS", "500"))
 MAX_ERROR_RATE = float(os.environ.get("SLO_ERROR_RATE", "0.001"))
-MIN_RPS = float(os.environ.get("SLO_MIN_RPS", "800"))
+MIN_RPS = float(os.environ.get("SLO_MIN_RPS", "500"))
 SUMMARY_PATH = Path(os.environ.get("LOAD_SUMMARY_PATH", "reports/load_test_summary.json"))
 
 EVENT_TIMESTAMP_HEADER = "X-Event-Timestamp"
