@@ -63,7 +63,10 @@ def test_cors_origins_env_override_is_a_comma_separated_list():
 
 
 def test_cors_origins_default_survives_an_empty_override():
-    assert _load(environ={"API_CORS_ORIGINS": " "}).api.cors_origins == ["http://localhost:8050"]
+    assert _load(environ={"API_CORS_ORIGINS": " "}).api.cors_origins == [
+        "http://localhost:8050",
+        "http://127.0.0.1:8050",
+    ]
 
 
 def test_storage_path_env_overrides():
