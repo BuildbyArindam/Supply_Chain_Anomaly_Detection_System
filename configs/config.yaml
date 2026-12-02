@@ -240,7 +240,8 @@ api:
   predict_rate_limit_per_min: 100
   batch_predict_rate_limit_per_min: 10
   batch_max_size: 100
-  cors_origins: ["http://localhost:8050"]
+  # cors_origins: ["http://localhost:8050"]
+  cors_origins: ["http://localhost:8050", "http://127.0.0.1:8050"]
 
 dashboard:
   host: 127.0.0.1
