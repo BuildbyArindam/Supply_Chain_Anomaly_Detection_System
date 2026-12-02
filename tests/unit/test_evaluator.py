@@ -261,7 +261,7 @@ def test_leaderboard_export(tmp_path):
     assert paths["csv"].name == "lb.csv" and paths["html"].name == "lb.html"
     csv = pd.read_csv(paths["csv"], index_col=0)
     assert csv["model"].iloc[0] == "strong"
-    html = paths["html"].read_text()
+    html = paths["html"].read_text(encoding="utf-8")
     assert "<table>" in html and "strong" in html and 'class="best"' in html
     with pytest.raises(ValueError):
         ModelLeaderboard().export_leaderboard(tmp_path / "x")
@@ -299,7 +299,7 @@ def test_report_generation(tmp_path):
     )
     path = reporter.generate_report("my model/v1", report, **kwargs)
     assert path.parent == tmp_path and path.name == "my_model_v1_20261123T120005Z.html"
-    html = path.read_text()
+    html = path.read_text(encoding="utf-8")
     for needle in (
         "Confusion matrix",
         "ROC curve",
@@ -322,7 +322,7 @@ def test_report_inline_js_and_custom_plots(tmp_path):
     report = EV.compute_metrics([0, 1, 0, 1], [0.1, 0.9, 0.2, 0.3])
     reporter = EvaluationReporter(tmp_path, plotlyjs="inline")
     path = reporter.generate_report("m", report, plots={"Custom": go.Figure(go.Bar(x=[1], y=[2]))})
-    html = path.read_text()
+    html = path.read_text(encoding="utf-8")
     assert '<script src="https://cdn.plot.ly' not in html and "&#34;use strict&#34;" not in html
     assert len(html) > 1_000_000 and html.count("<script>") >= 1
     with pytest.raises(ValueError):
