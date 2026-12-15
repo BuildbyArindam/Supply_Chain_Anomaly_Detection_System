@@ -1,0 +1,3953 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Real-time anomaly detection for supply-chain streams. Architecture, decisions, model cards, API reference and deployment.">
+      
+      
+      
+      
+        <link rel="prev" href="../model_cards/model_card_lstm_classifier/">
+      
+      
+        <link rel="next" href="../deployment/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>API reference - Supply Chain Anomaly Detection</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#api-reference" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Supply Chain Anomaly Detection" class="md-header__button md-logo" aria-label="Supply Chain Anomaly Detection" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Supply Chain Anomaly Detection
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              API reference
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/BuildbyArindam/Supply_Chain_Anomaly_Detection_System" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    BuildbyArindam/Supply_Chain_Anomaly_Detection_System
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../architecture/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Architecture
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../model_cards/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Models
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="./" class="md-tabs__link">
+        
+  
+  
+    
+  
+  API reference
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../deployment/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Deployment
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../slo_report/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Operations
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../one_pager/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Project
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../retrospective/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Project Retrospective
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Supply Chain Anomaly Detection" class="md-nav__button md-logo" aria-label="Supply Chain Anomaly Detection" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Supply Chain Anomaly Detection
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/BuildbyArindam/Supply_Chain_Anomaly_Detection_System" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    BuildbyArindam/Supply_Chain_Anomaly_Detection_System
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../adr/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Decision records
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_2" id="__nav_2_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Decision records
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/ADR-001-kafka/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-001 Kafka for streaming
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/ADR-002-ensemble/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-002 Ensemble of detectors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/ADR-003-simulated-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-003 Simulated data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/ADR-004-dash/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-004 Dash dashboard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../adr/ADR-005-in-memory-cache/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADR-005 In-memory feature cache
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../model_cards/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Models
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../model_cards/model_card_statistical/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Statistical detector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../model_cards/model_card_isolation_forest/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Isolation Forest
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../model_cards/model_card_lstm_autoencoder/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LSTM autoencoder
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../model_cards/model_card_lstm_classifier/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LSTM classifier
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#conventions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conventions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Conventions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#requests-and-responses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Requests and responses
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Errors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#authentication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Authentication
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rate-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rate limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CORS
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#behaviour-worth-knowing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Behaviour worth knowing
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Behaviour worth knowing">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#scoring-is-stateful" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scoring is stateful
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#warm-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Warm-up
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#degraded-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Degraded mode
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#alert-lifecycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Alert lifecycle
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#feedback" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Feedback
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hot-reload-and-promotion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hot reload and promotion
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#alert-stream-server-sent-events" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Alert stream (Server-Sent Events)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Metrics
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked examples
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../slo_report/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SLO report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../runbooks/alert_runbooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Alert runbooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Project
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../one_pager/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    One-page summary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../portfolio_case_study/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case study
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../demo_script/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Demo script
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../final_validation_report/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Final validation report
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project Retrospective
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Project Retrospective
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../retrospective/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Retrospective
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmark_comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmark Comparison
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../roadmap_v2/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap v2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#conventions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Conventions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Conventions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#requests-and-responses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Requests and responses
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#errors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Errors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#authentication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Authentication
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#rate-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rate limits
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#cors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CORS
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#behaviour-worth-knowing" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Behaviour worth knowing
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Behaviour worth knowing">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#scoring-is-stateful" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scoring is stateful
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#warm-up" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Warm-up
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#degraded-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Degraded mode
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#alert-lifecycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Alert lifecycle
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#feedback" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Feedback
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#hot-reload-and-promotion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Hot reload and promotion
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#alert-stream-server-sent-events" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Alert stream (Server-Sent Events)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Metrics
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked examples
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/BuildbyArindam/Supply_Chain_Anomaly_Detection_System/edit/main/docs/api_reference.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="api-reference">API reference<a class="headerlink" href="#api-reference" title="Permanent link">&para;</a></h1>
+<p>This page extends the OpenAPI schema with the behaviour that the schema cannot express. The
+endpoint sections below are <strong>generated</strong> from the running application by
+<code>scripts/generate_api_reference.py</code>; the raw schema is in <a href="../openapi.json"><code>openapi.json</code></a>. When the
+service is running, the same schema is served interactively at <code>/docs</code> (Swagger UI), <code>/redoc</code> and
+<code>/openapi.json</code>.</p>
+<p><strong>Base URL:</strong> <code>http://localhost:8000</code> (Docker: port 8000 of the <code>api</code> service). Every endpoint except
+<code>/health</code> and <code>/metrics</code> lives under <code>/api/v1</code>.</p>
+<h2 id="conventions">Conventions<a class="headerlink" href="#conventions" title="Permanent link">&para;</a></h2>
+<h3 id="requests-and-responses">Requests and responses<a class="headerlink" href="#requests-and-responses" title="Permanent link">&para;</a></h3>
+<ul>
+<li>Bodies are JSON (<code>Content-Type: application/json</code>). Request models reject unknown fields, so a
+  misspelt key returns <code>422</code> instead of being ignored.</li>
+<li>Timestamps are ISO 8601 and are treated as UTC.</li>
+<li>Every response carries an <code>X-Request-ID</code> header. Send your own <code>X-Request-ID</code> to have it echoed,
+  and quote it when reporting a problem; it also appears in the service logs.</li>
+<li>Responses are gzip-compressed when the client sends <code>Accept-Encoding: gzip</code>.</li>
+</ul>
+<h3 id="errors">Errors<a class="headerlink" href="#errors" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>401</code></td>
+<td>Missing or wrong <code>X-API-Key</code> on a protected endpoint</td>
+<td><code>ErrorResponse</code></td>
+</tr>
+<tr>
+<td><code>404</code></td>
+<td>Unknown alert id, entity or challenger</td>
+<td><code>ErrorResponse</code></td>
+</tr>
+<tr>
+<td><code>409</code></td>
+<td>The action does not apply to the current state (for example no challenger is waiting)</td>
+<td><code>ErrorResponse</code></td>
+</tr>
+<tr>
+<td><code>413</code></td>
+<td>Batch larger than the limit</td>
+<td><code>ErrorResponse</code></td>
+</tr>
+<tr>
+<td><code>422</code></td>
+<td>Request failed validation</td>
+<td><code>HTTPValidationError</code> (FastAPI's standard shape, field by field)</td>
+</tr>
+<tr>
+<td><code>429</code></td>
+<td>Rate limit exceeded</td>
+<td><code>ErrorResponse</code>, with a <code>Retry-After</code> header in seconds</td>
+</tr>
+<tr>
+<td><code>500</code></td>
+<td>Unexpected failure, including a failed model reload (the previous models keep serving). The body has <code>detail</code> and the <code>request_id</code></td>
+<td><code>ErrorResponse</code></td>
+</tr>
+<tr>
+<td><code>503</code></td>
+<td>The service or the alert stream is not available</td>
+<td><code>ErrorResponse</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="authentication">Authentication<a class="headerlink" href="#authentication" title="Permanent link">&para;</a></h3>
+<p>There is no per-user authentication. Three privileged endpoints (<code>POST /api/v1/models/reload</code>,
+<code>POST /api/v1/models/promote</code>, <code>POST /api/v1/models/reject</code>) and
+<code>POST /api/v1/feedback/recalibrate</code> check an <code>X-API-Key</code> header <strong>only when the <code>API_ADMIN_KEY</code>
+environment variable is set</strong> on the server. With the variable unset (the local-development default)
+they are open. Set it for any deployment that is reachable by other people. The dashboard reads the
+same variable and sends it for its Promote and Reject buttons. The comparison is constant-time.</p>
+<p><code>analyst_id</code> in feedback requests is a free-text label, not an identity: the API does not verify it.</p>
+<h3 id="rate-limits">Rate limits<a class="headerlink" href="#rate-limits" title="Permanent link">&para;</a></h3>
+<p>A token-bucket limiter keys on the client IP and applies to the two scoring endpoints only:</p>
+<table>
+<thead>
+<tr>
+<th>Endpoint</th>
+<th>Limit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /api/v1/predict</code></td>
+<td>100 requests per minute</td>
+</tr>
+<tr>
+<td><code>POST /api/v1/batch-predict</code></td>
+<td>10 requests per minute</td>
+</tr>
+</tbody>
+</table>
+<p>The limits come from <code>api.predict_rate_limit_per_min</code> and <code>api.batch_predict_rate_limit_per_min</code> in
+<code>configs/config.yaml</code>. A <code>429</code> response includes <code>Retry-After</code>. Behind a reverse proxy every request
+shares the proxy's address unless the app is created with <code>trust_forwarded_for=True</code>; configure that
+only when the proxy is trusted to set <code>X-Forwarded-For</code>.</p>
+<div class="admonition note">
+<p class="admonition-title">The limits are far below the pipeline's throughput</p>
+<p>The Kafka path (<code>scripts/run_streaming_pipeline.py</code>) scores events in-process and is not rate
+limited. <code>/predict</code> is for ad-hoc scoring and integration tests. For volume, produce to Kafka.</p>
+</div>
+<h3 id="cors">CORS<a class="headerlink" href="#cors" title="Permanent link">&para;</a></h3>
+<p>Cross-origin requests are allowed only from the origins in <code>api.cors_origins</code> (default
+<code>http://localhost:8050</code>, the dashboard). Add the dashboard's public origin there when it is served
+from another host, otherwise the browser cannot open the alert stream.</p>
+<h2 id="behaviour-worth-knowing">Behaviour worth knowing<a class="headerlink" href="#behaviour-worth-knowing" title="Permanent link">&para;</a></h2>
+<h3 id="scoring-is-stateful">Scoring is stateful<a class="headerlink" href="#scoring-is-stateful" title="Permanent link">&para;</a></h3>
+<p><code>POST /api/v1/predict</code> updates the entity's rolling 1, 5 and 15-minute windows and the statistical
+baselines before it scores. Send an entity's events <strong>in time order</strong>. Replaying old events, or
+sending the same event twice, changes the state and therefore later scores. Events that arrive more
+than 30 seconds late are handled by the watermark rules of the stream processor.</p>
+<h3 id="warm-up">Warm-up<a class="headerlink" href="#warm-up" title="Permanent link">&para;</a></h3>
+<p>The LSTM models need a history before they can score an entity: 30 feature vectors for the
+classifier and 60 for the autoencoder. Until then they report a warm-up result and the ensemble
+uses the members that have scored. The statistical detector scores from the first event. A response
+says which members contributed in <code>individual_scores</code>.</p>
+<h3 id="degraded-mode">Degraded mode<a class="headerlink" href="#degraded-mode" title="Permanent link">&para;</a></h3>
+<p>If the model registry is empty or its artefacts do not load, the service keeps running on the
+statistical detector alone. <code>GET /health</code> still returns HTTP <code>200</code>, with <code>status: "degraded"</code> and a
+<code>degraded_reason</code>, so a container health check treats the process as alive. Alert on the <code>status</code>
+field, not on the HTTP code.</p>
+<h3 id="alert-lifecycle">Alert lifecycle<a class="headerlink" href="#alert-lifecycle" title="Permanent link">&para;</a></h3>
+<p>Scoring a reading that the ensemble considers anomalous produces an alert (<code>AnomalyEventModel</code>). It
+is enriched with a severity level (<code>INFO</code>, <code>WARNING</code>, <code>CRITICAL</code> or <code>EMERGENCY</code>, from the ensemble
+score, a business-impact weight and a business-hours factor), run through the deduplicator (repeats
+for the same entity within 5 minutes are suppressed; an anomaly that persists for 10 minutes is
+escalated one level) and stored in a ring buffer that holds the newest 10,000 alerts. It is then
+available from <code>GET /api/v1/anomalies</code>, from the stream, and on the <code>anomaly-alerts</code> Kafka topic
+when it came from the stream. Snapshots of the buffer are written every 5 minutes and restored on
+start-up.</p>
+<h3 id="feedback">Feedback<a class="headerlink" href="#feedback" title="Permanent link">&para;</a></h3>
+<p><code>POST /api/v1/feedback</code> stores one verdict per <code>(anomaly_event_id, analyst_id)</code>: a second verdict
+from the same analyst on the same alert replaces the first. A verdict immediately adjusts that
+entity's detection threshold (five false positives within an hour raise it by 0.1; the total raise is
+capped at 0.3). The meta-learner is recalibrated every 30 minutes or after 50 new feedback events,
+and <code>POST /api/v1/feedback/recalibrate</code> runs it on demand. Use <code>missed_detection: true</code> with a
+<code>true_positive</code> verdict to report a real anomaly the system did not alert on; give the <code>entity_id</code>
+when the alert id is not one the store knows.</p>
+<h3 id="hot-reload-and-promotion">Hot reload and promotion<a class="headerlink" href="#hot-reload-and-promotion" title="Permanent link">&para;</a></h3>
+<p><code>POST /api/v1/models/reload</code> builds new detectors beside the serving ones and swaps them in one step,
+so in-flight requests finish on the old models. If the build fails, the old models keep serving and
+the endpoint returns <code>500</code>. The statistical detector is kept across reloads, because replacing it
+would discard every entity's learned baseline.</p>
+<p>After a retraining run, the challenger waits for review. <code>GET /api/v1/models/retraining</code> shows it,
+and <code>promote</code> or <code>reject</code> resolves it (<code>409</code> when no challenger is waiting).</p>
+<h3 id="alert-stream-server-sent-events">Alert stream (Server-Sent Events)<a class="headerlink" href="#alert-stream-server-sent-events" title="Permanent link">&para;</a></h3>
+<p><code>GET /api/v1/stream/alerts</code> returns <code>text/event-stream</code>. Each new alert arrives as an event whose
+<code>id</code> has the form <code>&lt;epoch&gt;-&lt;number&gt;</code> (opaque: pass it back unchanged) and whose <code>data</code> is the alert
+as JSON. Browsers reconnect by themselves and
+send <code>Last-Event-ID</code>, so missed alerts are replayed; clients that cannot set the header can pass
+<code>last_event_id</code> as a query parameter. <code>min_severity</code> filters the stream. A slow client is sent an
+<code>overflow</code> event and disconnected so that it never slows detection; it should reconnect.
+At most <code>dashboard.max_sse_connections</code> (50) streams are served at once, and further requests get
+<code>503</code>. <code>GET /api/v1/stream/status</code> reports the stream state. The server sends a <code>: ping</code> comment line every
+15 seconds to keep idle connections open.</p>
+<h3 id="metrics">Metrics<a class="headerlink" href="#metrics" title="Permanent link">&para;</a></h3>
+<p><code>GET /metrics</code> serves Prometheus text format. It is mounted outside the OpenAPI schema and so is not
+listed below. All series are prefixed <code>scad_</code>: API request counts and latencies, detection latency,
+Kafka consumer lag, per-model inference time, alert counts, feedback and retraining counters. See the
+<a href="../slo_report/">SLO report</a> and the <a href="../runbooks/alert_runbooks/">alert runbooks</a>.</p>
+<h2 id="worked-examples">Worked examples<a class="headerlink" href="#worked-examples" title="Permanent link">&para;</a></h2>
+<p>Score a warehouse reading:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://localhost:8000/api/v1/predict<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="s1">        "source_type": "warehouse",</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="s1">        "payload": {</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="s1">          "sensor_id": "wh1-A-temp-01",</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="s1">          "warehouse_id": "wh1",</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="s1">          "timestamp": "2026-11-24T08:00:00Z",</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="s1">          "reading_type": "temperature",</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="s1">          "value": 11.7,</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="s1">          "unit": "C",</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="s1">          "metadata": {"storage_type": "cold_storage", "zone": "A"}</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="s1">        }</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="s1">      }'</span>
+</code></pre></div>
+<p>List critical alerts for one sensor:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>curl<span class="w"> </span>-s<span class="w"> </span><span class="s1">'http://localhost:8000/api/v1/anomalies?entity_id=wh1-A-temp-01&amp;severity=CRITICAL&amp;limit=20'</span>
+</code></pre></div>
+<p>Mark an alert as a false positive:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://localhost:8000/api/v1/feedback<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span>-H<span class="w"> </span><span class="s1">'Content-Type: application/json'</span><span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span>-d<span class="w"> </span><span class="s1">'{"anomaly_event_id": "&lt;event_id from the alert&gt;",</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="s1">       "feedback_type": "false_positive",</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="s1">       "analyst_id": "analyst-42",</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="s1">       "notes": "Door was open during stock-take."}'</span>
+</code></pre></div>
+<p>Reload models after copying new ones into the registry (add <code>-H "X-API-Key: $API_ADMIN_KEY"</code> when the
+key is set):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>curl<span class="w"> </span>-s<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://localhost:8000/api/v1/models/reload
+</code></pre></div>
+<p>Watch alerts from a terminal:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>curl<span class="w"> </span>-N<span class="w"> </span><span class="s1">'http://localhost:8000/api/v1/stream/alerts?min_severity=CRITICAL'</span>
+</code></pre></div>
+<p>The response fields of <code>predict</code> are described under <a href="#schemas">Schemas</a>. In the JSON that comes
+back, <code>is_anomaly</code> is the verdict, <code>severity</code> and <code>score</code> carry the weighted score, and
+<code>individual_scores</code> shows each detector's contribution.</p>
+<hr />
+<h1 id="endpoints">Endpoints<a class="headerlink" href="#endpoints" title="Permanent link">&para;</a></h1>
+<p><em>Generated from the OpenAPI schema of <strong>Supply Chain Anomaly Detection API</strong>, version <code>1.0.0</code>.</em></p>
+<h2 id="detection">Detection<a class="headerlink" href="#detection" title="Permanent link">&para;</a></h2>
+<p>Score events and read the alerts they raise.</p>
+<h3 id="post-apiv1predict"><code>POST /api/v1/predict</code><a class="headerlink" href="#post-apiv1predict" title="Permanent link">&para;</a></h3>
+<p><strong>Score one event</strong></p>
+<p>Score a single warehouse / vehicle / inventory event.</p>
+<p>The event updates the entity's rolling windows, so scoring is stateful: send an entity's
+events in time order. Anomalies are also stored and returned by <code>GET /anomalies</code>.</p>
+<p><strong>Request body:</strong> <a href="#sensoreventrequest">SensorEventRequest</a></p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Description</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>200</code></td>
+<td>Successful Response</td>
+<td><a href="#anomalydetectionresponse">AnomalyDetectionResponse</a></td>
+</tr>
+<tr>
+<td><code>429</code></td>
+<td>Rate limit exceeded</td>
+<td><a href="#errorresponse">ErrorResponse</a></td>
+</tr>
+<tr>
+<td><code>422</code></td>
+<td>Validation Error</td>
+<td><code>HTTPValidationError</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="post-apiv1batch-predict"><code>POST /api/v1/batch-predict</code><a class="headerlink" href="#post-apiv1batch-predict" title="Permanent link">&para;</a></h3>
+<p><strong>Score up to 100 events</strong></p>
+<p>Score events in the order given (results keep that order).</p>
+<p><strong>Request body:</strong> <a href="#batchpredictrequest">BatchPredictRequest</a></p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Description</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>200</code></td>
+<td>Successful Response</td>
+<td><a href="#batchpredictresponse">BatchPredictResponse</a></td>
+</tr>
+<tr>
+<td><code>413</code></td>
+<td>Batch larger than the configured maximum</td>
+<td><a href="#errorresponse">ErrorResponse</a></td>
+</tr>
+<tr>
+<td><code>429</code></td>
+<td>Rate limit exceeded</td>
+<td><a href="#errorresponse">ErrorResponse</a></td>
+</tr>
+<tr>
+<td><code>422</code></td>
+<td>Validation Error</td>
+<td><code>HTTPValidationError</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="get-apiv1anomalies"><code>GET /api/v1/anomalies</code><a class="headerlink" href="#get-apiv1anomalies" title="Permanent link">&para;</a></h3>
+<p><strong>List recent alerts</strong></p>
+<p>Alerts from the in-memory store, newest first, with optional filters.</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>In</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>entity_id</code></td>
+<td>query</td>
+<td>string (nullable)</td>
+<td>no</td>
+<td>Exact entity id</td>
+</tr>
+<tr>
+<td><code>severity</code></td>
+<td>query</td>
+<td><code>INFO</code> | <code>WARNING</code> | <code>CRITICAL</code> | <code>EMERGENCY</code> (nullable)</td>
+<td>no</td>
+<td></td>
+</tr>
+<tr>
+<td><code>anomaly_type</code></td>
+<td>query</td>
+<td><code>point</code> | <code>contextual</code> | <code>collective</code> (nullable)</td>
+<td>no</td>
+<td></td>
+</tr>
+<tr>
+<td><code>start_time</code></td>
+<td>query</td>
+<td>string (date-time) (nullable)</td>
+<td>no</td>
+<td>ISO 8601, inclusive</td>
+</tr>
+<tr>
+<td><code>end_time</code></td>
+<td>query</td>
+<td>string (date-time) (nullable)</td>
+<td>no</td>
+<td>ISO 8601, inclusive</td>
+</tr>
+<tr>
+<td><code>limit</code></td>
+<td>query</td>
+<td>integer</td>
+<td>no</td>
+<td>min 1, max 1000, default <code>100</code></td>
+</tr>
+<tr>
+<td><code>offset</code></td>
+<td>query</td>
+<td>integer</td>
+<td>no</td>
+<td>min 0, default <code>0</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Description</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>200</code></td>
+<td>Successful Response</td>
+<td><a href="#anomalylistresponse">AnomalyListResponse</a></td>
+</tr>
+<tr>
+<td><code>422</code></td>
+<td>Validation Error</td>
+<td><code>HTTPValidationError</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="get-apiv1anomaliesevent_id"><code>GET /api/v1/anomalies/{event_id}</code><a class="headerlink" href="#get-apiv1anomaliesevent_id" title="Permanent link">&para;</a></h3>
+<p><strong>Get one alert</strong></p>
+<p>Return the full alert record, including top contributing features when available.</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>In</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>event_id</code></td>
+<td>path</td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Description</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>200</code></td>
+<td>Successful Response</td>
+<td><a href="#anomalyeventmodel">AnomalyEventModel</a></td>
+</tr>
+<tr>
+<td><code>404</code></td>
+<td>Unknown or evicted alert</td>
+<td><a href="#errorresponse">ErrorResponse</a></td>
+</tr>
+<tr>
+<td><code>422</code></td>
+<td>Validation Error</td>
+<td><code>HTTPValidationError</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="feedback_1">Feedback<a class="headerlink" href="#feedback_1" title="Permanent link">&para;</a></h2>
+<p>Record analyst verdicts and read what the system learned from them.</p>
+<h3 id="post-apiv1feedback"><code>POST /api/v1/feedback</code><a class="headerlink" href="#post-apiv1feedback" title="Permanent link">&para;</a></h3>
+<p><strong>Give feedback on an alert</strong></p>
+<p>Record an analyst verdict and learn from it.</p>
+<ul>
+<li><code>false_positive</code> / <code>true_positive</code>: the alert's <code>false_positive_marked</code> flag follows
+  the latest verdict, the entity's decision threshold is recalibrated (a burst of false
+  positives raises it, missed detections lower it) and the verdict feeds the periodic
+  ensemble recalibration and the drift detector.</li>
+<li><code>severity_adjustment</code>: records the severity the analyst thinks is right
+  (<code>corrected_severity</code>).</li>
+<li><code>missed_detection</code>: with <code>true_positive</code>, reports a real anomaly the system did not alert
+  on; pass <code>entity_id</code> when there is no stored alert to point at.</li>
+</ul>
+<p>A second verdict of the same kind from the same analyst on the same alert replaces the first
+(<code>replaced_previous</code> is then true) and is not counted twice by the calibrators.</p>
+<p><strong>Request body:</strong> <a href="#feedbackrequest">FeedbackRequest</a></p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Description</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>201</code></td>
+<td>Successful Response</td>
+<td><a href="#feedbackresponse">FeedbackResponse</a></td>
+</tr>
+<tr>
+<td><code>404</code></td>
+<td>Unknown or evicted alert</td>
+<td><a href="#errorresponse">ErrorResponse</a></td>
+</tr>
+<tr>
+<td><code>422</code></td>
+<td>Validation Error</td>
+<td><code>HTTPValidationError</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="get-apiv1feedbackstats"><code>GET /api/v1/feedback/stats</code><a class="headerlink" href="#get-apiv1feedbackstats" title="Permanent link">&para;</a></h3>
+<p><strong>Feedback statistics</strong></p>
+<p>Return true / false positive tallies overall, per flagging detector and per entity.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Description</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>200</code></td>
+<td>Successful Response</td>
+<td><a href="#feedbackstatsresponse">FeedbackStatsResponse</a></td>
+</tr>
+</tbody>
+</table>
+<h3 id="get-apiv1feedbackanalytics"><code>GET /api/v1/feedback/analytics</code><a class="headerlink" href="#get-apiv1feedbackanalytics" title="Permanent link">&para;</a></h3>
+<p><strong>Feedback analytics, calibration state and drift</strong></p>
+<p>Summarise the feedback loop.</p>
+<p>False-positive rates (overall, last hour, last 24 h), the noisiest entities, entities whose
+threshold was adjusted, severity corrections, the latest ensemble recalibration (weights
+before / after, estimated false-positive reduction) and the drift detector's state.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Description</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>200</code></td>
+<td>Successful Response</td>
+<td>object</td>
+</tr>
+</tbody>
+</table>
+<h3 id="get-apiv1feedbacktimeline"><code>GET /api/v1/feedback/timeline</code><a class="headerlink" href="#get-apiv1feedbacktimeline" title="Permanent link">&para;</a></h3>
+<p><strong>Daily false-positive rate and feedback volume</strong></p>
+<p>Per-day false-positive rates, the day x hour feedback volume and per-entity tallies.</p>
+<p>Days are UTC calendar days ending today; a day without verdicts has a <code>null</code> rate. Feeds the
+dashboard's feedback analytics.</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>In</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>days</code></td>
+<td>query</td>
+<td>integer</td>
+<td>no</td>
+<td>min 1, max 90, default <code>7</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Description</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>200</code></td>
+<td>Successful Response</td>
+<td>object</td>
+</tr>
+<tr>
+<td><code>422</code></td>
+<td>Validation Error</td>
+<td><code>HTTPValidationError</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="post-apiv1feedbackrecalibrate"><code>POST /api/v1/feedback/recalibrate</code><a class="headerlink" href="#post-apiv1feedbackrecalibrate" title="Permanent link">&para;</a></h3>
+<p><strong>Run the ensemble recalibration now</strong></p>
+<p>Recalibrate the meta-learner and LSTM temperature from the unused verdicts right now.</p>
+<p>Normally this runs every 30 minutes or after 50 new verdicts. The minimum-data checks still
+apply: with too few labelled verdicts the report says <code>skipped</code> and why.</p>
+<p>Requires the <code>X-API-Key</code> header when the server has <code>API_ADMIN_KEY</code> set (see <a href="#authentication">Authentication</a>).</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Description</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>200</code></td>
+<td>Successful Response</td>
+<td>object</td>
+</tr>
+<tr>
+<td><code>422</code></td>
+<td>Validation Error</td>
+<td><code>HTTPValidationError</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="models">Models<a class="headerlink" href="#models" title="Permanent link">&para;</a></h2>
+<p>Inspect the model registry, hot-reload models and review a retrained challenger.</p>
+<h3 id="get-apiv1models"><code>GET /api/v1/models</code><a class="headerlink" href="#get-apiv1models" title="Permanent link">&para;</a></h3>
+<p><strong>List registry models and versions</strong></p>
+<p>Every model type in the registry with its versions (newest first) and saved metrics.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Description</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>200</code></td>
+<td>Successful Response</td>
+<td><a href="#modellistresponse">ModelListResponse</a></td>
+</tr>
+</tbody>
+</table>
+<h3 id="get-apiv1modelscurrent"><code>GET /api/v1/models/current</code><a class="headerlink" href="#get-apiv1modelscurrent" title="Permanent link">&para;</a></h3>
+<p><strong>Active configuration</strong></p>
+<p>Which models serve traffic, how the ensemble combines them, and any load errors.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Description</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>200</code></td>
+<td>Successful Response</td>
+<td><a href="#currentmodelsresponse">CurrentModelsResponse</a></td>
+</tr>
+</tbody>
+</table>
+<h3 id="post-apiv1modelsreload"><code>POST /api/v1/models/reload</code><a class="headerlink" href="#post-apiv1modelsreload" title="Permanent link">&para;</a></h3>
+<p><strong>Hot-reload models from the registry</strong></p>
+<p>Rebuild the ensembles from the newest registry versions and swap them in.</p>
+<p>Requests in flight finish on the old models. If loading fails the old models keep serving.
+Protected by <code>X-API-Key</code> when the <code>API_ADMIN_KEY</code> environment variable is set.</p>
+<p>Requires the <code>X-API-Key</code> header when the server has <code>API_ADMIN_KEY</code> set (see <a href="#authentication">Authentication</a>).</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Description</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>200</code></td>
+<td>Successful Response</td>
+<td><a href="#reloadresponse">ReloadResponse</a></td>
+</tr>
+<tr>
+<td><code>401</code></td>
+<td>Missing or invalid X-API-Key</td>
+<td><a href="#errorresponse">ErrorResponse</a></td>
+</tr>
+<tr>
+<td><code>500</code></td>
+<td>Reload failed; old models keep serving</td>
+<td><a href="#errorresponse">ErrorResponse</a></td>
+</tr>
+<tr>
+<td><code>422</code></td>
+<td>Validation Error</td>
+<td><code>HTTPValidationError</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="get-apiv1modelsretraining"><code>GET /api/v1/models/retraining</code><a class="headerlink" href="#get-apiv1modelsretraining" title="Permanent link">&para;</a></h3>
+<p><strong>Retraining history and the challenger awaiting review</strong></p>
+<p>Return what the dashboard's model-health page shows about continuous retraining.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Description</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>200</code></td>
+<td>Successful Response</td>
+<td>object</td>
+</tr>
+</tbody>
+</table>
+<h3 id="post-apiv1modelspromote"><code>POST /api/v1/models/promote</code><a class="headerlink" href="#post-apiv1modelspromote" title="Permanent link">&para;</a></h3>
+<p><strong>Promote the challenger model</strong></p>
+<p>Make the waiting challenger the serving model (protected by <code>X-API-Key</code> when set).</p>
+<p>Requires the <code>X-API-Key</code> header when the server has <code>API_ADMIN_KEY</code> set (see <a href="#authentication">Authentication</a>).</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Description</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>200</code></td>
+<td>Successful Response</td>
+<td>object</td>
+</tr>
+<tr>
+<td><code>401</code></td>
+<td>Missing or invalid X-API-Key</td>
+<td><a href="#errorresponse">ErrorResponse</a></td>
+</tr>
+<tr>
+<td><code>404</code></td>
+<td>No challenger is waiting for review</td>
+<td><a href="#errorresponse">ErrorResponse</a></td>
+</tr>
+<tr>
+<td><code>409</code></td>
+<td>The challenger could not be promoted</td>
+<td><a href="#errorresponse">ErrorResponse</a></td>
+</tr>
+<tr>
+<td><code>422</code></td>
+<td>Validation Error</td>
+<td><code>HTTPValidationError</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="post-apiv1modelsreject"><code>POST /api/v1/models/reject</code><a class="headerlink" href="#post-apiv1modelsreject" title="Permanent link">&para;</a></h3>
+<p><strong>Reject the challenger model</strong></p>
+<p>Discard the waiting challenger; the champion keeps serving.</p>
+<p>Requires the <code>X-API-Key</code> header when the server has <code>API_ADMIN_KEY</code> set (see <a href="#authentication">Authentication</a>).</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Description</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>200</code></td>
+<td>Successful Response</td>
+<td>object</td>
+</tr>
+<tr>
+<td><code>401</code></td>
+<td>Missing or invalid X-API-Key</td>
+<td><a href="#errorresponse">ErrorResponse</a></td>
+</tr>
+<tr>
+<td><code>404</code></td>
+<td>No challenger is waiting for review</td>
+<td><a href="#errorresponse">ErrorResponse</a></td>
+</tr>
+<tr>
+<td><code>409</code></td>
+<td>The challenger could not be promoted</td>
+<td><a href="#errorresponse">ErrorResponse</a></td>
+</tr>
+<tr>
+<td><code>422</code></td>
+<td>Validation Error</td>
+<td><code>HTTPValidationError</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="telemetry">Telemetry<a class="headerlink" href="#telemetry" title="Permanent link">&para;</a></h2>
+<p>Recent readings of live entities, used by the dashboard charts.</p>
+<h3 id="get-apiv1telemetryentities"><code>GET /api/v1/telemetry/entities</code><a class="headerlink" href="#get-apiv1telemetryentities" title="Permanent link">&para;</a></h3>
+<p><strong>Latest reading of every live entity</strong></p>
+<p>Latest plotted signal, unit, zone and healthy range per entity, sorted by id.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Description</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>200</code></td>
+<td>Successful Response</td>
+<td>object</td>
+</tr>
+</tbody>
+</table>
+<h3 id="get-apiv1telemetryentity_id"><code>GET /api/v1/telemetry/{entity_id}</code><a class="headerlink" href="#get-apiv1telemetryentity_id" title="Permanent link">&para;</a></h3>
+<p><strong>Recent readings of one entity</strong></p>
+<p>Return the readings of the last <code>lookback_seconds</code> (event time), oldest first.</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>In</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>entity_id</code></td>
+<td>path</td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>lookback_seconds</code></td>
+<td>query</td>
+<td>number</td>
+<td>no</td>
+<td>min 1, max 3600, default <code>300.0</code></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Description</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>200</code></td>
+<td>Successful Response</td>
+<td>object</td>
+</tr>
+<tr>
+<td><code>404</code></td>
+<td>Unknown or expired entity</td>
+<td><a href="#errorresponse">ErrorResponse</a></td>
+</tr>
+<tr>
+<td><code>422</code></td>
+<td>Validation Error</td>
+<td><code>HTTPValidationError</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="stream">Stream<a class="headerlink" href="#stream" title="Permanent link">&para;</a></h2>
+<p>Push alerts to a client as Server-Sent Events.</p>
+<h3 id="get-apiv1streamalerts"><code>GET /api/v1/stream/alerts</code><a class="headerlink" href="#get-apiv1streamalerts" title="Permanent link">&para;</a></h3>
+<p><strong>Live alerts (Server-Sent Events)</strong></p>
+<p>Stream every new alert as it is detected.</p>
+<p>Browsers reconnect automatically and resume from the last id they saw. At most
+<code>dashboard.max_sse_connections</code> streams are served at once.</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>In</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>min_severity</code></td>
+<td>query</td>
+<td><code>INFO</code> | <code>WARNING</code> | <code>CRITICAL</code> | <code>EMERGENCY</code> (nullable)</td>
+<td>no</td>
+<td>Lowest level</td>
+</tr>
+<tr>
+<td><code>last_event_id</code></td>
+<td>query</td>
+<td>string (nullable)</td>
+<td>no</td>
+<td>Replay from this id</td>
+</tr>
+<tr>
+<td><code>Last-Event-ID</code></td>
+<td>header</td>
+<td>string (nullable)</td>
+<td>no</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Description</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>200</code></td>
+<td>SSE stream of alerts</td>
+<td>application/json, text/event-stream</td>
+</tr>
+<tr>
+<td><code>503</code></td>
+<td>All connection slots are in use</td>
+<td></td>
+</tr>
+<tr>
+<td><code>422</code></td>
+<td>Validation Error</td>
+<td><code>HTTPValidationError</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="get-apiv1streamstatus"><code>GET /api/v1/stream/status</code><a class="headerlink" href="#get-apiv1streamstatus" title="Permanent link">&para;</a></h3>
+<p><strong>State of the alert stream</strong></p>
+<p>Open connections, the limit and how many alerts were broadcast.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Description</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>200</code></td>
+<td>Successful Response</td>
+<td>object</td>
+</tr>
+</tbody>
+</table>
+<h2 id="operations">Operations<a class="headerlink" href="#operations" title="Permanent link">&para;</a></h2>
+<p>Liveness and readiness.</p>
+<h3 id="get-health"><code>GET /health</code><a class="headerlink" href="#get-health" title="Permanent link">&para;</a></h3>
+<p><strong>Health check</strong></p>
+<p>Report liveness and readiness (always HTTP 200 while the process is up).</p>
+<p><code>status</code> is <code>degraded</code> when the service can answer but is not at full strength:
+statistical fallback only, or Kafka unreachable.</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Description</th>
+<th>Body</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>200</code></td>
+<td>Successful Response</td>
+<td><a href="#healthresponse">HealthResponse</a></td>
+</tr>
+</tbody>
+</table>
+<h1 id="schemas">Schemas<a class="headerlink" href="#schemas" title="Permanent link">&para;</a></h1>
+<h2 id="anomalydetectionresponse">AnomalyDetectionResponse<a class="headerlink" href="#anomalydetectionresponse" title="Permanent link">&para;</a></h2>
+<p>The verdict for one event.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>entity_id</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>source_type</code></td>
+<td><code>warehouse</code> | <code>vehicle</code> | <code>inventory</code></td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>timestamp</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>is_anomaly</code></td>
+<td>boolean</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>anomaly_score</code></td>
+<td>number</td>
+<td>yes</td>
+<td>Ensemble score; 0.5 is the boundary.; min 0.0, max 1.0</td>
+</tr>
+<tr>
+<td><code>confidence</code></td>
+<td>number</td>
+<td>yes</td>
+<td>min 0.0, max 1.0</td>
+</tr>
+<tr>
+<td><code>anomaly_type</code></td>
+<td><code>point</code> | <code>contextual</code> | <code>collective</code> (nullable)</td>
+<td>no</td>
+<td></td>
+</tr>
+<tr>
+<td><code>severity</code></td>
+<td><code>INFO</code> | <code>WARNING</code> | <code>CRITICAL</code> | <code>EMERGENCY</code> (nullable)</td>
+<td>no</td>
+<td>Only set when <code>is_anomaly</code> is true.</td>
+</tr>
+<tr>
+<td><code>severity_score</code></td>
+<td>number (nullable)</td>
+<td>no</td>
+<td>min 0.0, max 1.0</td>
+</tr>
+<tr>
+<td><code>event_id</code></td>
+<td>string (nullable)</td>
+<td>no</td>
+<td>Id of the stored alert (see GET /api/v1/anomalies/{event_id}).</td>
+</tr>
+<tr>
+<td><code>alert_suppressed</code></td>
+<td>boolean</td>
+<td>no</td>
+<td>True when an alert for this entity is already open (dedup).; default <code>false</code></td>
+</tr>
+<tr>
+<td><code>method</code></td>
+<td>string</td>
+<td>yes</td>
+<td><code>meta_learner</code>, <code>weighted_average</code> or <code>none</code>.</td>
+</tr>
+<tr>
+<td><code>models_used</code></td>
+<td>array of string</td>
+<td>no</td>
+<td></td>
+</tr>
+<tr>
+<td><code>individual_scores</code></td>
+<td>object of number</td>
+<td>no</td>
+<td></td>
+</tr>
+<tr>
+<td><code>recommended_action</code></td>
+<td>string (nullable)</td>
+<td>no</td>
+<td></td>
+</tr>
+<tr>
+<td><code>warming_up</code></td>
+<td>boolean</td>
+<td>no</td>
+<td>No detector had enough history yet (cold start).; default <code>false</code></td>
+</tr>
+<tr>
+<td><code>ingest_status</code></td>
+<td>string</td>
+<td>no</td>
+<td>What the stream aggregator did with the event.; default <code>"emitted"</code></td>
+</tr>
+<tr>
+<td><code>processing_ms</code></td>
+<td>number</td>
+<td>yes</td>
+<td>min 0.0</td>
+</tr>
+</tbody>
+</table>
+<p>Example:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="p">{</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span><span class="nt">"alert_suppressed"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span><span class="nt">"anomaly_score"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.93</span><span class="p">,</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span><span class="nt">"anomaly_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"point"</span><span class="p">,</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">  </span><span class="nt">"confidence"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.86</span><span class="p">,</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">  </span><span class="nt">"entity_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"wh1-A-temp-01"</span><span class="p">,</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="w">  </span><span class="nt">"event_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"5f0c3a9e-2d57-4b8d-9d1e-0a8e0e7c5d11"</span><span class="p">,</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a><span class="w">  </span><span class="nt">"individual_scores"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="w">    </span><span class="nt">"statistical"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.93</span>
+<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a><span class="w">  </span><span class="p">},</span>
+<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a><span class="w">  </span><span class="nt">"is_anomaly"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="w">  </span><span class="nt">"method"</span><span class="p">:</span><span class="w"> </span><span class="s2">"weighted_average"</span><span class="p">,</span>
+<a id="__codelineno-5-13" name="__codelineno-5-13" href="#__codelineno-5-13"></a><span class="w">  </span><span class="nt">"models_used"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-5-14" name="__codelineno-5-14" href="#__codelineno-5-14"></a><span class="w">    </span><span class="s2">"statistical"</span>
+<a id="__codelineno-5-15" name="__codelineno-5-15" href="#__codelineno-5-15"></a><span class="w">  </span><span class="p">],</span>
+<a id="__codelineno-5-16" name="__codelineno-5-16" href="#__codelineno-5-16"></a><span class="w">  </span><span class="nt">"processing_ms"</span><span class="p">:</span><span class="w"> </span><span class="mf">3.2</span><span class="p">,</span>
+<a id="__codelineno-5-17" name="__codelineno-5-17" href="#__codelineno-5-17"></a><span class="w">  </span><span class="nt">"recommended_action"</span><span class="p">:</span><span class="w"> </span><span class="s2">"IMMEDIATE ACTION: inspect the cold-storage unit."</span><span class="p">,</span>
+<a id="__codelineno-5-18" name="__codelineno-5-18" href="#__codelineno-5-18"></a><span class="w">  </span><span class="nt">"severity"</span><span class="p">:</span><span class="w"> </span><span class="s2">"EMERGENCY"</span><span class="p">,</span>
+<a id="__codelineno-5-19" name="__codelineno-5-19" href="#__codelineno-5-19"></a><span class="w">  </span><span class="nt">"severity_score"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.97</span><span class="p">,</span>
+<a id="__codelineno-5-20" name="__codelineno-5-20" href="#__codelineno-5-20"></a><span class="w">  </span><span class="nt">"source_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"warehouse"</span><span class="p">,</span>
+<a id="__codelineno-5-21" name="__codelineno-5-21" href="#__codelineno-5-21"></a><span class="w">  </span><span class="nt">"timestamp"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-11-24T08:00:00Z"</span><span class="p">,</span>
+<a id="__codelineno-5-22" name="__codelineno-5-22" href="#__codelineno-5-22"></a><span class="w">  </span><span class="nt">"warming_up"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span>
+<a id="__codelineno-5-23" name="__codelineno-5-23" href="#__codelineno-5-23"></a><span class="p">}</span>
+</code></pre></div>
+<h2 id="anomalyeventmodel">AnomalyEventModel<a class="headerlink" href="#anomalyeventmodel" title="Permanent link">&para;</a></h2>
+<p>The canonical alert record (see <code>AnomalyEvent.to_dict</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>event_id</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>entity_id</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>entity_type</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>timestamp</code></td>
+<td>string (date-time)</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>anomaly_type</code></td>
+<td><code>point</code> | <code>contextual</code> | <code>collective</code> (nullable)</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>severity</code></td>
+<td><code>INFO</code> | <code>WARNING</code> | <code>CRITICAL</code> | <code>EMERGENCY</code></td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>raw_value</code></td>
+<td>number (nullable)</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>expected_range</code></td>
+<td>array of any (nullable)</td>
+<td>yes</td>
+<td>min items 2, max items 2</td>
+</tr>
+<tr>
+<td><code>top_contributing_features</code></td>
+<td>array of object</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>recommended_action</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>is_resolved</code></td>
+<td>boolean</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>false_positive_marked</code></td>
+<td>boolean</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>severity_score</code></td>
+<td>number</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>ensemble_score</code></td>
+<td>number</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>confidence</code></td>
+<td>number</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>business_impact</code></td>
+<td>number</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>individual_scores</code></td>
+<td>object of number</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>first_seen</code></td>
+<td>string (date-time)</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>last_seen</code></td>
+<td>string (date-time)</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>occurrence_count</code></td>
+<td>integer</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>escalated_from</code></td>
+<td><code>INFO</code> | <code>WARNING</code> | <code>CRITICAL</code> | <code>EMERGENCY</code> (nullable)</td>
+<td>no</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="anomalylistresponse">AnomalyListResponse<a class="headerlink" href="#anomalylistresponse" title="Permanent link">&para;</a></h2>
+<p>A page of alerts, newest first.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>total</code></td>
+<td>integer</td>
+<td>yes</td>
+<td>Matches before <code>limit</code> / <code>offset</code>.</td>
+</tr>
+<tr>
+<td><code>limit</code></td>
+<td>integer</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>offset</code></td>
+<td>integer</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>items</code></td>
+<td>array of <a href="#anomalyeventmodel">AnomalyEventModel</a></td>
+<td>yes</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="batchpredictrequest">BatchPredictRequest<a class="headerlink" href="#batchpredictrequest" title="Permanent link">&para;</a></h2>
+<p>Up to 100 events, scored in the order given.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>events</code></td>
+<td>array of <a href="#sensoreventrequest">SensorEventRequest</a></td>
+<td>yes</td>
+<td>min items 1, max items 100</td>
+</tr>
+</tbody>
+</table>
+<p>Example:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="p">{</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span><span class="nt">"events"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">    </span><span class="p">{</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">      </span><span class="nt">"payload"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">        </span><span class="nt">"metadata"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">          </span><span class="nt">"storage_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"cold_storage"</span><span class="p">,</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">          </span><span class="nt">"zone"</span><span class="p">:</span><span class="w"> </span><span class="s2">"A"</span>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">        </span><span class="p">},</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">        </span><span class="nt">"reading_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"temperature"</span><span class="p">,</span>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">        </span><span class="nt">"sensor_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"wh1-A-temp-01"</span><span class="p">,</span>
+<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="w">        </span><span class="nt">"timestamp"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-11-24T08:00:00Z"</span><span class="p">,</span>
+<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="w">        </span><span class="nt">"unit"</span><span class="p">:</span><span class="w"> </span><span class="s2">"C"</span><span class="p">,</span>
+<a id="__codelineno-6-13" name="__codelineno-6-13" href="#__codelineno-6-13"></a><span class="w">        </span><span class="nt">"value"</span><span class="p">:</span><span class="w"> </span><span class="mf">11.7</span><span class="p">,</span>
+<a id="__codelineno-6-14" name="__codelineno-6-14" href="#__codelineno-6-14"></a><span class="w">        </span><span class="nt">"warehouse_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"wh1"</span>
+<a id="__codelineno-6-15" name="__codelineno-6-15" href="#__codelineno-6-15"></a><span class="w">      </span><span class="p">},</span>
+<a id="__codelineno-6-16" name="__codelineno-6-16" href="#__codelineno-6-16"></a><span class="w">      </span><span class="nt">"source_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"warehouse"</span>
+<a id="__codelineno-6-17" name="__codelineno-6-17" href="#__codelineno-6-17"></a><span class="w">    </span><span class="p">},</span>
+<a id="__codelineno-6-18" name="__codelineno-6-18" href="#__codelineno-6-18"></a><span class="w">    </span><span class="p">{</span>
+<a id="__codelineno-6-19" name="__codelineno-6-19" href="#__codelineno-6-19"></a><span class="w">      </span><span class="nt">"payload"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-6-20" name="__codelineno-6-20" href="#__codelineno-6-20"></a><span class="w">        </span><span class="nt">"heading"</span><span class="p">:</span><span class="w"> </span><span class="mf">87.5</span><span class="p">,</span>
+<a id="__codelineno-6-21" name="__codelineno-6-21" href="#__codelineno-6-21"></a><span class="w">        </span><span class="nt">"latitude"</span><span class="p">:</span><span class="w"> </span><span class="mf">22.5726</span><span class="p">,</span>
+<a id="__codelineno-6-22" name="__codelineno-6-22" href="#__codelineno-6-22"></a><span class="w">        </span><span class="nt">"longitude"</span><span class="p">:</span><span class="w"> </span><span class="mf">88.3639</span><span class="p">,</span>
+<a id="__codelineno-6-23" name="__codelineno-6-23" href="#__codelineno-6-23"></a><span class="w">        </span><span class="nt">"route_adherence_score"</span><span class="p">:</span><span class="w"> </span><span class="mf">0.31</span><span class="p">,</span>
+<a id="__codelineno-6-24" name="__codelineno-6-24" href="#__codelineno-6-24"></a><span class="w">        </span><span class="nt">"speed_kmh"</span><span class="p">:</span><span class="w"> </span><span class="mf">142.0</span><span class="p">,</span>
+<a id="__codelineno-6-25" name="__codelineno-6-25" href="#__codelineno-6-25"></a><span class="w">        </span><span class="nt">"timestamp"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-11-24T08:00:10Z"</span><span class="p">,</span>
+<a id="__codelineno-6-26" name="__codelineno-6-26" href="#__codelineno-6-26"></a><span class="w">        </span><span class="nt">"vehicle_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"veh-007"</span>
+<a id="__codelineno-6-27" name="__codelineno-6-27" href="#__codelineno-6-27"></a><span class="w">      </span><span class="p">},</span>
+<a id="__codelineno-6-28" name="__codelineno-6-28" href="#__codelineno-6-28"></a><span class="w">      </span><span class="nt">"source_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"vehicle"</span>
+<a id="__codelineno-6-29" name="__codelineno-6-29" href="#__codelineno-6-29"></a><span class="w">    </span><span class="p">}</span>
+<a id="__codelineno-6-30" name="__codelineno-6-30" href="#__codelineno-6-30"></a><span class="w">  </span><span class="p">]</span>
+<a id="__codelineno-6-31" name="__codelineno-6-31" href="#__codelineno-6-31"></a><span class="p">}</span>
+</code></pre></div>
+<h2 id="batchpredictresponse">BatchPredictResponse<a class="headerlink" href="#batchpredictresponse" title="Permanent link">&para;</a></h2>
+<p>One response per request event, in request order.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>count</code></td>
+<td>integer</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>anomalies</code></td>
+<td>integer</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>results</code></td>
+<td>array of <a href="#anomalydetectionresponse">AnomalyDetectionResponse</a></td>
+<td>yes</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="currentmodelsresponse">CurrentModelsResponse<a class="headerlink" href="#currentmodelsresponse" title="Permanent link">&para;</a></h2>
+<p>The active model configuration.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>generation</code></td>
+<td>integer</td>
+<td>yes</td>
+<td>Incremented by every successful (re)load.</td>
+</tr>
+<tr>
+<td><code>loaded_at</code></td>
+<td>string (date-time)</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>degraded</code></td>
+<td>boolean</td>
+<td>yes</td>
+<td>Only the statistical fallback is serving.</td>
+</tr>
+<tr>
+<td><code>versions</code></td>
+<td>object of string</td>
+<td>yes</td>
+<td>Registry version of each loaded model type.</td>
+</tr>
+<tr>
+<td><code>ensembles</code></td>
+<td>object of <a href="#ensembleinfo">EnsembleInfo</a></td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>load_errors</code></td>
+<td>object of string</td>
+<td>yes</td>
+<td>Models that exist but failed to load.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="ensembleinfo">EnsembleInfo<a class="headerlink" href="#ensembleinfo" title="Permanent link">&para;</a></h2>
+<p>How one source type is scored.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>members</code></td>
+<td>array of string</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>method</code></td>
+<td><code>meta_learner</code> | <code>weighted_average</code></td>
+<td>yes</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="errorresponse">ErrorResponse<a class="headerlink" href="#errorresponse" title="Permanent link">&para;</a></h2>
+<p>Error body of non-validation failures.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>detail</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>request_id</code></td>
+<td>string (nullable)</td>
+<td>no</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="feedbackgroupstats">FeedbackGroupStats<a class="headerlink" href="#feedbackgroupstats" title="Permanent link">&para;</a></h2>
+<p>True / false positive tallies plus the derived false-positive rate.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>true_positive</code></td>
+<td>integer</td>
+<td>no</td>
+<td>default <code>0</code></td>
+</tr>
+<tr>
+<td><code>false_positive</code></td>
+<td>integer</td>
+<td>no</td>
+<td>default <code>0</code></td>
+</tr>
+<tr>
+<td><code>total</code></td>
+<td>integer</td>
+<td>no</td>
+<td>default <code>0</code></td>
+</tr>
+<tr>
+<td><code>false_positive_rate</code></td>
+<td>number</td>
+<td>no</td>
+<td>default <code>0.0</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="feedbackrequest">FeedbackRequest<a class="headerlink" href="#feedbackrequest" title="Permanent link">&para;</a></h2>
+<p>An analyst's verdict on one alert.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>anomaly_event_id</code></td>
+<td>string</td>
+<td>yes</td>
+<td>min length 1, max length 64</td>
+</tr>
+<tr>
+<td><code>feedback_type</code></td>
+<td><code>false_positive</code> | <code>true_positive</code> | <code>severity_adjustment</code></td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>analyst_id</code></td>
+<td>string</td>
+<td>no</td>
+<td>min length 1, max length 64, default <code>"anonymous"</code></td>
+</tr>
+<tr>
+<td><code>notes</code></td>
+<td>string (nullable)</td>
+<td>no</td>
+<td>max length 1000</td>
+</tr>
+<tr>
+<td><code>corrected_severity</code></td>
+<td><code>INFO</code> | <code>WARNING</code> | <code>CRITICAL</code> | <code>EMERGENCY</code> (nullable)</td>
+<td>no</td>
+<td>The right severity; required for <code>severity_adjustment</code>.</td>
+</tr>
+<tr>
+<td><code>missed_detection</code></td>
+<td>boolean</td>
+<td>no</td>
+<td><code>true_positive</code> only: the system did NOT alert on a real anomaly. Needs <code>entity_id</code> when <code>anomaly_event_id</code> is not a stored alert.; default <code>false</code></td>
+</tr>
+<tr>
+<td><code>entity_id</code></td>
+<td>string (nullable)</td>
+<td>no</td>
+<td>Only for a missed detection.; min length 1, max length 128</td>
+</tr>
+</tbody>
+</table>
+<p>Example:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="p">{</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span><span class="nt">"analyst_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"analyst-42"</span><span class="p">,</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">  </span><span class="nt">"anomaly_event_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"5f0c3a9e-2d57-4b8d-9d1e-0a8e0e7c5d11"</span><span class="p">,</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">  </span><span class="nt">"feedback_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"false_positive"</span><span class="p">,</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">  </span><span class="nt">"notes"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Door was open during stock-take."</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="p">}</span>
+</code></pre></div>
+<h2 id="feedbackresponse">FeedbackResponse<a class="headerlink" href="#feedbackresponse" title="Permanent link">&para;</a></h2>
+<p>The stored verdict.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>feedback_id</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>anomaly_event_id</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>entity_id</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>feedback_type</code></td>
+<td><code>false_positive</code> | <code>true_positive</code> | <code>severity_adjustment</code></td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>analyst_id</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>notes</code></td>
+<td>string (nullable)</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>timestamp</code></td>
+<td>string (date-time)</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>replaced_previous</code></td>
+<td>boolean</td>
+<td>yes</td>
+<td>True when this analyst had already rated the alert (verdict replaced).</td>
+</tr>
+<tr>
+<td><code>corrected_severity</code></td>
+<td><code>INFO</code> | <code>WARNING</code> | <code>CRITICAL</code> | <code>EMERGENCY</code> (nullable)</td>
+<td>no</td>
+<td></td>
+</tr>
+<tr>
+<td><code>missed_detection</code></td>
+<td>boolean</td>
+<td>no</td>
+<td>default <code>false</code></td>
+</tr>
+<tr>
+<td><code>threshold_adjustment</code></td>
+<td>number (nullable)</td>
+<td>no</td>
+<td>The entity's decision-threshold adjustment after this verdict (labels only).</td>
+</tr>
+<tr>
+<td><code>drift_alert_id</code></td>
+<td>string (nullable)</td>
+<td>no</td>
+<td>Set when this verdict made the drift detector fire.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="feedbackstatsresponse">FeedbackStatsResponse<a class="headerlink" href="#feedbackstatsresponse" title="Permanent link">&para;</a></h2>
+<p>Feedback statistics overall, per model that flagged the alert, and per entity.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>overall</code></td>
+<td><a href="#feedbackgroupstats">FeedbackGroupStats</a></td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>per_model</code></td>
+<td>object of <a href="#feedbackgroupstats">FeedbackGroupStats</a></td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>per_entity</code></td>
+<td>object of <a href="#feedbackgroupstats">FeedbackGroupStats</a></td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>per_severity</code></td>
+<td>object of <a href="#feedbackgroupstats">FeedbackGroupStats</a></td>
+<td>yes</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="healthresponse">HealthResponse<a class="headerlink" href="#healthresponse" title="Permanent link">&para;</a></h2>
+<p>Liveness and readiness summary.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>status</code></td>
+<td><code>ok</code> | <code>degraded</code></td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>uptime_s</code></td>
+<td>number</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>version</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>models_loaded</code></td>
+<td>boolean</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>degraded_reason</code></td>
+<td>string (nullable)</td>
+<td>no</td>
+<td></td>
+</tr>
+<tr>
+<td><code>checks</code></td>
+<td>object of string</td>
+<td>no</td>
+<td></td>
+</tr>
+<tr>
+<td><code>stored_anomalies</code></td>
+<td>integer</td>
+<td>no</td>
+<td>default <code>0</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="modellistresponse">ModelListResponse<a class="headerlink" href="#modellistresponse" title="Permanent link">&para;</a></h2>
+<p>All models in the registry.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>registry_path</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>models</code></td>
+<td>array of <a href="#modeltypeinfo">ModelTypeInfo</a></td>
+<td>yes</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="modeltypeinfo">ModelTypeInfo<a class="headerlink" href="#modeltypeinfo" title="Permanent link">&para;</a></h2>
+<p>A model type and its versions, newest first.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>model_type</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>versions</code></td>
+<td>array of <a href="#modelversioninfo">ModelVersionInfo</a></td>
+<td>yes</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="modelversioninfo">ModelVersionInfo<a class="headerlink" href="#modelversioninfo" title="Permanent link">&para;</a></h2>
+<p>One registry version of a model type.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>version</code></td>
+<td>string</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>created_at</code></td>
+<td>string (date-time)</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>metrics</code></td>
+<td>object</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>hyperparams</code></td>
+<td>object</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>active</code></td>
+<td>boolean</td>
+<td>yes</td>
+<td>Currently serving traffic.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="reloadresponse">ReloadResponse<a class="headerlink" href="#reloadresponse" title="Permanent link">&para;</a></h2>
+<p>Result of <code>POST /api/v1/models/reload</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>reloaded</code></td>
+<td>boolean</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>previous_generation</code></td>
+<td>integer</td>
+<td>yes</td>
+<td></td>
+</tr>
+<tr>
+<td><code>current</code></td>
+<td><a href="#currentmodelsresponse">CurrentModelsResponse</a></td>
+<td>yes</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="sensoreventrequest">SensorEventRequest<a class="headerlink" href="#sensoreventrequest" title="Permanent link">&para;</a></h2>
+<p>One raw event (warehouse reading, GPS fix or inventory change) to score.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>source_type</code></td>
+<td><code>warehouse</code> | <code>vehicle</code> | <code>inventory</code></td>
+<td>yes</td>
+<td>Which simulator schema <code>payload</code> follows.</td>
+</tr>
+<tr>
+<td><code>payload</code></td>
+<td>object</td>
+<td>yes</td>
+<td>The Day 2/3 record. <code>is_anomaly</code> is optional (ground truth, never used).</td>
+</tr>
+</tbody>
+</table>
+<p>Example:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="p">{</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">  </span><span class="nt">"payload"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="w">    </span><span class="nt">"metadata"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="w">      </span><span class="nt">"storage_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"cold_storage"</span><span class="p">,</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="w">      </span><span class="nt">"zone"</span><span class="p">:</span><span class="w"> </span><span class="s2">"A"</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="w">    </span><span class="p">},</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="w">    </span><span class="nt">"reading_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"temperature"</span><span class="p">,</span>
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="w">    </span><span class="nt">"sensor_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"wh1-A-temp-01"</span><span class="p">,</span>
+<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="w">    </span><span class="nt">"timestamp"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-11-24T08:00:00Z"</span><span class="p">,</span>
+<a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a><span class="w">    </span><span class="nt">"unit"</span><span class="p">:</span><span class="w"> </span><span class="s2">"C"</span><span class="p">,</span>
+<a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="w">    </span><span class="nt">"value"</span><span class="p">:</span><span class="w"> </span><span class="mf">11.7</span><span class="p">,</span>
+<a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a><span class="w">    </span><span class="nt">"warehouse_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"wh1"</span>
+<a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a><span class="w">  </span><span class="p">},</span>
+<a id="__codelineno-8-14" name="__codelineno-8-14" href="#__codelineno-8-14"></a><span class="w">  </span><span class="nt">"source_type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"warehouse"</span>
+<a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a><span class="p">}</span>
+</code></pre></div>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../model_cards/model_card_lstm_classifier/" class="md-footer__link md-footer__link--prev" aria-label="Previous: LSTM classifier">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                LSTM classifier
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../deployment/" class="md-footer__link md-footer__link--next" aria-label="Next: Deployment">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Deployment
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.indexes", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.action.edit", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
